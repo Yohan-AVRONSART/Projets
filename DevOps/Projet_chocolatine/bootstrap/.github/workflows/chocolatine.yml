@@ -1,0 +1,144 @@
+# Chocolatine CI : vérifie les deux versions de l'Infinite Calc (build, tests, lint),
+# puis, si tout est vert sur main, pousse le code validé vers le dépôt miroir.
+name: Chocolatine CI
+
+on: [push, workflow_dispatch]
+
+# Le GITHUB_TOKEN ne sert qu'à lire le code : aucun job n'écrit sur ce dépôt
+# (le miroir est poussé en SSH avec une deploy key, pas avec ce jeton).
+permissions:
+  contents: read
+
+# Un seul run à la fois par branche. Sur main, on n'annule jamais un run en cours :
+# il est peut-être en train de pousser le miroir. Ailleurs, un nouveau push rend
+# le run précédent obsolète : on l'annule pour économiser des minutes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  MIRROR_URL: git@github.com:Yohan-AVRONSART/chocolatine-mirror.git
+
+jobs:
+  cli:
+    runs-on: self-hosted
+    timeout-minutes: 10
+    # Conteneur : l'OS (et donc la version de clang) est fixé ici, pas par l'image
+    # des runners Epitech ; root dans le conteneur, donc pas besoin de sudo.
+    container: ubuntu:24.04
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    defaults:
+      run:
+        shell: bash
+        working-directory: ./infinite_calc/cli
+    steps:
+      # Avant le checkout : l'image ne contient pas git, sans lequel actions/checkout
+      # ne ferait qu'une copie sans dépôt git. Le dossier cli/ n'existe pas encore, d'où « . ».
+      - name: Installer les paquets
+        id: install-cli
+        working-directory: .
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates clang make libcriterion-dev gcovr llvm libclang-rt-dev clang-tidy
+
+      - name: Récupérer le dépôt
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build (make)
+        if: ${{ !cancelled() && steps.install-cli.outcome == 'success' }}
+        run: make
+
+      - name: Tests (make tests_run)
+        id: tests-cli
+        if: ${{ !cancelled() && steps.install-cli.outcome == 'success' }}
+        run: make tests_run
+
+      # Rapport informatif (pas de seuil) : il lit les fichiers .gcda produits par les tests.
+      - name: Couverture (make coverage)
+        if: ${{ !cancelled() && steps.tests-cli.outcome == 'success' }}
+        run: make coverage
+
+      - name: Lint (make lint)
+        if: ${{ !cancelled() && steps.install-cli.outcome == 'success' }}
+        run: make lint
+
+  gui:
+    runs-on: self-hosted
+    timeout-minutes: 10
+    container: node:24
+    defaults:
+      run:
+        shell: bash
+        working-directory: ./infinite_calc/gui
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Trouver le dossier du cache npm
+        id: npm-cache-dir
+        run: echo "dir=$(npm config get cache)" >> "$GITHUB_OUTPUT"
+
+      - name: Restaurer le cache npm
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.npm-cache-dir.outputs.dir }}
+          key: npm-${{ runner.os }}-node24-${{ hashFiles('infinite_calc/gui/package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-node24-
+
+      - name: Installer les dépendances (npm ci)
+        id: install-gui
+        run: npm ci
+
+      - name: Build (npm run build)
+        if: ${{ !cancelled() && steps.install-gui.outcome == 'success' }}
+        run: npm run build
+
+      - name: Tests (npm test)
+        id: tests-gui
+        if: ${{ !cancelled() && steps.install-gui.outcome == 'success' }}
+        run: npm test
+
+      # Rapport informatif (pas de seuil) : relance les tests avec la mesure de couverture.
+      - name: Couverture (npm run coverage)
+        if: ${{ !cancelled() && steps.tests-gui.outcome == 'success' }}
+        run: npm run coverage
+
+      - name: Lint (npm run lint)
+        if: ${{ !cancelled() && steps.install-gui.outcome == 'success' }}
+        run: npm run lint
+
+      - name: Audit des dépendances de production (npm audit)
+        if: ${{ !cancelled() && steps.install-gui.outcome == 'success' }}
+        run: npm audit --omit=dev --audit-level=high
+
+  mirror:
+    needs: [cli, gui]
+    if: github.repository == 'EpitechMscProPromo2029/T-DOP-502-PAR-5-1-chocolatine-3' && github.ref == 'refs/heads/main'
+    runs-on: self-hosted
+    timeout-minutes: 5
+    steps:
+      - name: Récupérer le dépôt avec tout son historique
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Pousser vers le miroir
+        uses: yesolutions/mirror-action@1708f16cdb28634fd3ba10c5c79abc91f5578a14 # v0.7.0
+        env:
+          # Contourne un bug de mirror-action : avec GIT_SSH_KNOWN_HOSTS, ssh cherche
+          # known_hosts dans /root/.ssh au lieu de $HOME/.ssh (/github/home/.ssh).
+          # GIT_SSH_COMMAND est prioritaire sur le core.sshCommand fixé par l'action.
+          GIT_SSH_COMMAND: 'ssh -i "$HOME/.ssh/id_rsa" -o IdentitiesOnly=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes'
+        with:
+          REMOTE: ${{ env.MIRROR_URL }}
+          GIT_SSH_PRIVATE_KEY: ${{ secrets.GIT_SSH_PRIVATE_KEY }}
+          # Clé d'hôte publique de github.com (publiée par GitHub, pas un secret) :
+          # empreinte SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU
+          GIT_SSH_KNOWN_HOSTS: github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+          PUSH_ALL_REFS: "false"

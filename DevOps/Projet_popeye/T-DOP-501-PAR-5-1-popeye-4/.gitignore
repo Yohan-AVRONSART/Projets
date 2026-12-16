@@ -1,0 +1,19 @@
+.env
+.env.*
+!.env.example
+ 
+# Python — Poll
+__pycache__/
+*.pyc
+.venv/
+ 
+# Node.js — Result
+node_modules/
+npm-debug.log*
+ 
+# Maven — Worker
+worker/target/
+ 
+# Fichiers Zone.Identifier créés lors de l’extraction sous WSL
+*Zone.Identifier
+bootstrap/
