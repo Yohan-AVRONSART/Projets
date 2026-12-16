@@ -1,0 +1,201 @@
+@startuml
+    title Cropa : le joueur achète une catapatate et la pose sur un emplacement (v4.11, J13)
+    autonumber
+
+    actor Joueur
+    participant GameScreen
+    participant MeldaRenderer
+    participant Hud <<Observer>>
+    participant ShopWindow
+    participant BoardLayout
+    participant GameSession
+    participant Melda
+    participant DayNightCycle
+    participant Shop
+    participant Wallet
+    participant DefenseOffer
+    participant DefenseSlot
+
+    == 1. Clic sur le bouton « Défenses » ==
+    Joueur -> GameScreen : clic (x, y)
+    activate GameScreen
+    note right of Joueur
+        GameScreen.handleClick, appelé par render
+        à chaque image, avant session.update.
+        Avant isOver : l'écran titre, la cinématique de début et celle
+        de victoire prennent le clic s'ils sont affichés (ici, non).
+    end note
+    GameScreen -> GameSession : isOver()
+    GameSession --> GameScreen : false
+    GameScreen -> GameSession : getMelda()
+    GameSession --> GameScreen : melda
+    GameScreen -> MeldaRenderer : handleClick(melda, x, y)
+    activate MeldaRenderer
+    MeldaRenderer -> Melda : isTalking()
+    Melda --> MeldaRenderer : false
+    MeldaRenderer --> GameScreen : false (elle ne parle pas : le clic continue)
+    deactivate MeldaRenderer
+    note right of MeldaRenderer
+        Pendant qu'elle parle : true, le clic s'arrête là
+        (sur « Passer à la suite », nextBubble()).
+        On achète et on lance la nuit en dehors de sa visite.
+    end note
+    GameScreen -> GameSession : getCycle()
+    GameSession --> GameScreen : cycle
+    GameScreen -> DayNightCycle : canAct()
+    DayNightCycle --> GameScreen : true (le jour)
+    GameScreen -> Hud : handleClick(x, y)
+    Hud --> GameScreen : false (pas sur « Lancer la nuit »)
+    GameScreen -> ShopWindow : handleClick(x, y)
+    activate ShopWindow
+    ShopWindow -> ShopWindow : toggleDefenseList()
+    note right of ShopWindow
+        DEFENSE_BUTTON.contains(x, y) : close(), puis la liste
+        des défenses se déroule (defenseListShown).
+    end note
+    ShopWindow --> GameScreen : true (le clic s'arrête là)
+    deactivate ShopWindow
+    deactivate GameScreen
+
+    == 2. Clic sur « Catapatate » dans la liste ==
+    Joueur -> GameScreen : clic (x, y)
+    activate GameScreen
+    note right of GameScreen
+        Mêmes premières questions qu'au clic 1
+        (isOver, MeldaRenderer.handleClick -> false,
+        canAct, Hud.handleClick -> false).
+    end note
+    GameScreen -> ShopWindow : handleClick(x, y)
+    activate ShopWindow
+    ShopWindow -> GameSession : getCycle()
+    GameSession --> ShopWindow : cycle
+    ShopWindow -> DayNightCycle : canAct()
+    DayNightCycle --> ShopWindow : true
+    note right of ShopWindow
+        canAct() && URN_BUTTON.contains(x, y) : pas sur l'urne.
+    end note
+    ShopWindow -> ShopWindow : handleDefenseListClick(x, y)
+    ShopWindow -> GameSession : getCycle()
+    GameSession --> ShopWindow : cycle
+    ShopWindow -> DayNightCycle : canAct()
+    DayNightCycle --> ShopWindow : true (la nuit : false, rien n'est choisi)
+    ShopWindow -> GameSession : getShop()
+    GameSession --> ShopWindow : shop
+    ShopWindow -> Shop : getDefenseOffers()
+    Shop --> ShopWindow : List<DefenseOffer>
+    ShopWindow -> DefenseOffer : getPrice()
+    DefenseOffer --> ShopWindow : price
+    ShopWindow -> GameSession : getWallet()
+    GameSession --> ShopWindow : wallet
+    ShopWindow -> Wallet : canAfford(price)
+    Wallet --> ShopWindow : true
+    note right of ShopWindow
+        La ligne cliquée, si le joueur peut la payer :
+        pendingOffer = l'offre de la catapatate (offre en attente).
+        Une ligne trop chère est grise, et rien n'est choisi.
+    end note
+    ShopWindow --> GameScreen : true
+    deactivate ShopWindow
+    deactivate GameScreen
+
+    == 3. Clic sur un emplacement vide ==
+    Joueur -> GameScreen : clic (x, y)
+    activate GameScreen
+    note right of GameScreen
+        Mêmes premières questions qu'au clic 1
+        (isOver, MeldaRenderer.handleClick -> false,
+        canAct, Hud.handleClick -> false).
+    end note
+    GameScreen -> ShopWindow : handleClick(x, y)
+    activate ShopWindow
+    ShopWindow -> GameSession : getCycle()
+    GameSession --> ShopWindow : cycle
+    ShopWindow -> DayNightCycle : canAct()
+    DayNightCycle --> ShopWindow : true
+    note right of ShopWindow
+        canAct() && URN_BUTTON.contains(x, y) : pas sur l'urne.
+    end note
+    ShopWindow -> ShopWindow : handleDefenseListClick(x, y)
+    ShopWindow --> GameScreen : false
+    note right of ShopWindow
+        Hors de la liste, avec une offre en attente : rien ne se ferme,
+        et false laisse GameScreen regarder ce qu'il y a sous le clic.
+    end note
+    deactivate ShopWindow
+    GameScreen -> GameSession : getDefenseSlots()
+    GameSession --> GameScreen : slots
+    GameScreen -> BoardLayout : findSlot(x, y, slots)
+    BoardLayout --> GameScreen : Optional<DefenseSlot> (TOP 3)
+    GameScreen -> ShopWindow : handleSlotClick(slot)
+    activate ShopWindow
+    ShopWindow -> GameSession : getCycle()
+    GameSession --> ShopWindow : cycle
+    ShopWindow -> DayNightCycle : canAct()
+    DayNightCycle --> ShopWindow : true
+    ShopWindow -> GameSession : getShop()
+    GameSession --> ShopWindow : shop
+    ShopWindow -> Shop : buyDefense(offer, slot)
+    activate Shop
+    Shop -> DefenseOffer : getPrice()
+    DefenseOffer --> Shop : 150
+    Shop -> Wallet : canAfford(150)
+
+    alt pas assez d'argent
+        Wallet --> Shop : false
+        Shop --> ShopWindow : false
+        note right of Shop
+            Rien n'est posé, rien n'est payé.
+            ShopWindow garde l'offre en attente.
+        end note
+    else assez d'argent
+        Wallet --> Shop : true
+        Shop -> DefenseOffer : placeOn(slot)
+        activate DefenseOffer
+        create participant "catapatate : Catapatate" as Catapatate
+        DefenseOffer -> Catapatate : new Catapatate(slot, config, enemies)
+        DefenseOffer -> DefenseSlot : place(catapatate)
+        note right of DefenseSlot
+            place vérifie lui-même que l'emplacement est vide (isEmpty).
+        end note
+        alt emplacement occupé
+            DefenseSlot --> DefenseOffer : false
+            DefenseOffer --> Shop : false
+            Shop --> ShopWindow : false
+            note right of Shop
+                La pose échoue : rien n'est payé,
+                l'offre reste en attente.
+            end note
+        else emplacement vide : achat réussi
+            DefenseSlot --> DefenseOffer : true
+            DefenseOffer --> Shop : true
+            Shop -> DefenseOffer : getPrice()
+            DefenseOffer --> Shop : 150
+            Shop -> Wallet : spend(150)
+            Wallet --> Shop : true
+            Shop --> ShopWindow : true
+            ShopWindow -> ShopWindow : close()
+            note right of ShopWindow
+                Payé seulement une fois posé. close() oublie l'offre
+                en attente et enroule la liste.
+            end note
+        end
+        deactivate DefenseOffer
+    end
+    deactivate Shop
+    deactivate ShopWindow
+    deactivate GameScreen
+
+    == 4. Le HUD apprend le nouveau solde ==
+    GameScreen -> GameSession : update(delta)
+    activate GameSession
+    GameSession -> GameSession : notifyChanges()
+    GameSession -> Wallet : getBalance()
+    Wallet --> GameSession : balance
+    GameSession -> Hud : onMoneyChanged(balance)
+    note right of GameSession
+        GameSession garde le solde de l'image d'avant ;
+        s'il a changé, il prévient ses GameListener.
+        Ni Wallet ni Shop ne connaissent le HUD.
+    end note
+    deactivate GameSession
+@enduml

@@ -1,0 +1,385 @@
+@startuml
+    title Cropa : une nuit, du clic sur « Lancer la nuit » à l'aube ou à la chute de la ferme (v4.11, J13)
+    autonumber
+
+    actor Joueur
+    participant GameScreen
+    participant MeldaRenderer
+    participant Hud <<Observer>>
+    participant GameSession
+    participant Melda
+    participant DayNightCycle
+    participant NightState <<State>>
+    participant DayState <<State>>
+    participant WaveSpawner
+    participant WaveTable
+    participant EnemyFactory <<Factory>>
+    participant "enemy : LaneEnemy" as LaneEnemy
+    participant DeviateStrategy <<Strategy>>
+    participant Board
+    participant Cell
+    participant DefenseSlots
+    participant Defense
+    participant Farmer
+    participant Cat
+    participant Wallet
+    participant Farm
+    participant Shop
+
+    == Le début de la nuit ==
+    note over GameScreen
+        render, avant handleClick : « Lancer la nuit » est grisé
+        pendant toute la visite de Melda (Hud.lockNight).
+    end note
+    GameScreen -> GameSession : getMelda()
+    GameSession --> GameScreen : melda
+    GameScreen -> Melda : isVisiting()
+    Melda --> GameScreen : false
+    GameScreen -> Hud : lockNight(false)
+    Joueur -> GameScreen : clic (x, y)
+    activate GameScreen
+    note right of Joueur
+        GameScreen.handleClick, appelé par render.
+        Avant isOver : l'écran titre et les cinématiques
+        prennent le clic s'ils sont affichés (ici, non).
+        Sans clic, la nuit commence aussi quand le chrono
+        du jour arrive à 0 (DayNightCycle.update -> startNight).
+    end note
+    GameScreen -> GameSession : isOver()
+    GameSession --> GameScreen : false
+    GameScreen -> GameSession : getMelda()
+    GameSession --> GameScreen : melda
+    GameScreen -> MeldaRenderer : handleClick(melda, x, y)
+    activate MeldaRenderer
+    MeldaRenderer -> Melda : isTalking()
+    Melda --> MeldaRenderer : false
+    MeldaRenderer --> GameScreen : false (elle ne parle pas : le clic continue)
+    deactivate MeldaRenderer
+    note right of MeldaRenderer
+        Pendant qu'elle parle : true, le clic s'arrête là
+        (sur « Passer à la suite », nextBubble()).
+        Pendant sa visite, Hud.handleClick rend false (lockNight).
+    end note
+    GameScreen -> GameSession : getCycle()
+    GameSession --> GameScreen : cycle
+    GameScreen -> DayNightCycle : canAct()
+    DayNightCycle --> GameScreen : true (le jour)
+    GameScreen -> Hud : handleClick(x, y)
+    Hud --> GameScreen : true (bouton « Lancer la nuit »)
+    GameScreen -> DayNightCycle : launchNight(session)
+    activate DayNightCycle
+    DayNightCycle -> DayNightCycle : startNight(session)
+    DayNightCycle -> NightState : enter(session)
+    activate NightState
+    NightState -> GameSession : getMelda()
+    GameSession --> NightState : melda
+    NightState -> Melda : leave()
+    note right of Melda
+        La nuit tombe : si elle est venue ce jour-là, elle part
+        tout de suite (GONE), même au milieu d'une bulle.
+        Avant son jour (ABSENT), rien ne change.
+    end note
+    NightState -> GameSession : getWaveSpawner()
+    GameSession --> NightState : waveSpawner
+    NightState -> GameSession : getCycle()
+    GameSession --> NightState : cycle
+    NightState -> DayNightCycle : getNumber()
+    DayNightCycle --> NightState : night
+    note right of NightState
+        La nuit N garde le numéro du jour N.
+    end note
+    NightState -> WaveSpawner : startNight(night)
+    activate WaveSpawner
+    WaveSpawner -> WaveTable : getWave(night)
+    WaveTable --> WaveSpawner : List<SpawnEntry> (triée par délai)
+    note right of WaveSpawner
+        Chrono à 0. Plus de chauve-souris du POC :
+        la liste des ennemis reste vide jusqu'à 5 s.
+    end note
+    deactivate WaveSpawner
+    deactivate NightState
+    deactivate DayNightCycle
+    deactivate GameScreen
+
+    == Une image de la nuit : GameSession.update(delta), dans l'ordre ==
+    GameScreen -> GameSession : update(delta)
+    activate GameSession
+    GameSession -> GameSession : isOver()
+    note right of GameSession
+        false : la partie continue. Une partie finie est gelée :
+        update ne fait plus que notifyChanges.
+    end note
+    GameSession -> DayNightCycle : getTimeLeft()
+    DayNightCycle --> GameSession : timeLeft
+    note right of GameSession
+        elapsed = min(delta, timeLeft) : personne ne reçoit
+        plus de temps qu'il n'en reste à la nuit.
+    end note
+
+    loop chaque ennemi de la liste
+        GameSession -> LaneEnemy : update(elapsed)
+        note right of GameSession
+            Avancer, dévier, fuir, frapper la ferme :
+            détaillé plus bas.
+        end note
+    end
+
+    GameSession -> DefenseSlots : getDefenses()
+    DefenseSlots --> GameSession : List<Defense>
+    loop chaque défense
+        GameSession -> Defense : update(elapsed)
+        note right of Defense
+            La catapatate et l'épouvantail visent un ennemi
+            isOnBoard() && isTargetable() à leur portée (takeDamage).
+        end note
+    end
+
+    GameSession -> Farmer : update(elapsed, enemies)
+    activate Farmer
+    loop chaque ennemi
+        Farmer -> LaneEnemy : isOnBoard()
+        Farmer -> LaneEnemy : isTargetable()
+        Farmer -> LaneEnemy : getRow()
+        Farmer -> LaneEnemy : getCellsToFarm()
+    end
+    opt Garry est prêt (1 coup / s) et un ennemi est dans son carré
+        Farmer -> LaneEnemy : takeDamage(damage)
+        note right of Farmer
+            Carré : lignes 1 à 3, de 0 à 3 cases de la ferme.
+            Le plus proche de la ferme ; 4 PV (EnemyConfig).
+        end note
+    end
+    deactivate Farmer
+
+    GameSession -> Cat : update(elapsed, enemies)
+    activate Cat
+    loop chaque ennemi, vu comme EnemyView
+        Cat -> LaneEnemy : isOnBoard()
+        Cat -> LaneEnemy : getRow()
+        Cat -> LaneEnemy : getCellsToFarm()
+    end
+    note right of Cat
+        Fuit si un ennemi en jeu est sur la ligne 1
+        à 1 case ou moins de la ferme. Sinon, 1 tirage par
+        seconde (random.nextInt(30) == 0) : miaou de 2 s.
+        Il ne frappe personne (EnemyView, lecture seule).
+    end note
+    deactivate Cat
+
+    loop chaque ennemi
+        GameSession -> LaneEnemy : collectReward()
+        LaneEnemy --> GameSession : reward
+        GameSession -> Wallet : add(reward)
+    end
+    note right of GameSession
+        La prime d'un ennemi mort, une seule fois ;
+        0 s'il est vivant, enfui ou déjà payé.
+        Prise avant le retrait : un ennemi tué pendant
+        cette image paie quand même.
+    end note
+    GameSession -> GameSession : enemies.removeIf(isDead() || hasFled())
+    note right of GameSession
+        Jamais !isOnBoard() : une taupe sous terre
+        n'est pas sur le plateau, mais reste dans la nuit.
+    end note
+
+    GameSession -> DayNightCycle : update(session, delta)
+    activate DayNightCycle
+    DayNightCycle -> NightState : update(session, delta)
+    activate NightState
+    NightState -> GameSession : getWaveSpawner()
+    GameSession --> NightState : waveSpawner
+    NightState -> WaveSpawner : update(delta)
+    activate WaveSpawner
+    loop chaque SpawnEntry dont le délai est atteint (getStartDelay() + getDelay())
+        WaveSpawner -> WaveTable : getStartDelay()
+        WaveTable --> WaveSpawner : 5 s
+        WaveSpawner -> EnemyFactory : create(type, row)
+        activate EnemyFactory
+        EnemyFactory -> LaneEnemy : <<create>> new Bat(row, farm, board, config, defenseLine, random)\nou new Witch(row, farm, board, config, defenseLine, random)
+        note right of EnemyFactory
+            MOLE -> new Mole(board, config, random), la ligne est ignorée :
+            la taupe passe sous terre d'une plante à l'autre (hors de ce diagramme).
+        end note
+        EnemyFactory --> WaveSpawner : enemy
+        deactivate EnemyFactory
+    end
+    WaveSpawner --> NightState : List<Enemy> (vide si personne n'apparaît)
+    deactivate WaveSpawner
+    loop chaque ennemi apparu (forEach)
+        NightState -> GameSession : addEnemy(enemy)
+    end
+    note right of NightState
+        Ajoutés ici, après les boucles de GameSession.update :
+        la liste n'est jamais modifiée pendant qu'on la parcourt.
+    end note
+    deactivate NightState
+    DayNightCycle -> NightState : isOver(session)
+    activate NightState
+    NightState -> GameSession : getWaveSpawner()
+    GameSession --> NightState : waveSpawner
+    NightState -> WaveSpawner : isFinished()
+    WaveSpawner --> NightState : finished
+    NightState -> GameSession : getEnemies()
+    GameSession --> NightState : List<Enemy>
+    NightState --> DayNightCycle : false (la nuit continue)
+    note right of NightState
+        Vrai si toute la vague est sortie et que chaque
+        ennemi est mort ou parti : l'aube vient alors
+        sans attendre le chrono (45 s).
+    end note
+    deactivate NightState
+    deactivate DayNightCycle
+
+    GameSession -> Farm : isDestroyed()
+    Farm --> GameSession : false
+    GameSession -> DayNightCycle : isNight()
+    DayNightCycle --> GameSession : true (pas encore la dernière aube)
+    GameSession -> GameSession : notifyChanges()
+    opt une valeur affichée a changé depuis l'image d'avant
+        GameSession -> Hud : onNightStarted(night)
+        note right of GameSession
+            Seulement à la première image de la nuit.
+        end note
+        GameSession -> Hud : onTimerChanged(secondsLeft)
+        GameSession -> Hud : onFarmHealthChanged(health)
+        GameSession -> Hud : onMoneyChanged(balance)
+    end
+    deactivate GameSession
+
+    == Un ennemi avance sur sa ligne : LaneEnemy.update(elapsed) ==
+    note over LaneEnemy
+        La chauve-souris et la sorcière : 10 cases à parcourir,
+        0,35 et 0,3 case/s (EnemyConfig).
+    end note
+    opt l'ennemi arrive sur une nouvelle colonne (cases restantes = colonne + 3)
+        LaneEnemy -> DeviateStrategy : nextRow(row, column, board, random)
+        activate DeviateStrategy
+        loop la case devant, puis les lignes de la colonne si elle bloque
+            DeviateStrategy -> Board : getCell(row, column)
+            Board --> DeviateStrategy : cell
+            DeviateStrategy -> Cell : getOccupant()
+            Cell --> DeviateStrategy : Optional<Occupant>
+        end
+        note right of DeviateStrategy
+            Bloquée si occupant.blocks(blocker) :
+            GARLIC pour la chauve-souris, TURNIP pour la sorcière.
+            Ligne libre la plus proche (au hasard à égalité) ;
+            les 3 lignes bloquées -> 0 ou 4 pour fuir.
+        end note
+        DeviateStrategy --> LaneEnemy : row
+        deactivate DeviateStrategy
+        alt row = 0 ou 4 (la colonne est fermée)
+            LaneEnemy -> LaneEnemy : moveTo(row, bord de la colonne)
+            LaneEnemy -> DefenseSlots : wearAt(row, column, percent)
+            note right of LaneEnemy
+                DefenseSlots vu comme DefenseLine : LaneEnemy n'importe rien de defense.
+                Les images suivantes, il rebrousse chemin sur cette ligne :
+                wearAt une fois par colonne atteinte, jusqu'à la 5
+                (10 % chauve-souris, 20 % sorcière), puis flee() à son point de départ.
+                Il ne frappe jamais la ferme.
+            end note
+        else une ligne du champ (1 à 3)
+            LaneEnemy -> LaneEnemy : moveTo(row, cellsToFarm)
+            LaneEnemy -> Board : getCell(row, column)
+            Board --> LaneEnemy : cell
+            LaneEnemy -> LaneEnemy : onEnterCell(cell)
+            opt Walker (la sorcière) ; Flyable (la chauve-souris) ne fait rien
+                LaneEnemy -> Cell : crossBy(this)
+                activate Cell
+                note right of Cell
+                    occupant.onCrossedBy(enemy) : la plante écrasée
+                    ou la ronce usée renvoie true -> remove().
+                end note
+                deactivate Cell
+            end
+        end
+    end
+    opt devant la ferme : 1 coup dès l'arrivée, puis 1 toutes les 5 s
+        LaneEnemy -> Farm : isDestroyed()
+        Farm --> LaneEnemy : false
+        LaneEnemy -> Farm : takeDamage(farmDamage)
+        note right of LaneEnemy
+            10 pour la chauve-souris, 20 pour la sorcière (EnemyConfig).
+        end note
+    end
+
+    == La fin de la nuit ==
+    alt le chrono de la nuit arrive à 0, ou NightState.isOver -> true
+        GameScreen -> GameSession : update(delta)
+        activate GameSession
+        GameSession -> DayNightCycle : update(session, delta)
+        activate DayNightCycle
+        DayNightCycle -> DayNightCycle : startDay(session)
+        note right of DayNightCycle
+            Le numéro passe au jour suivant.
+        end note
+        DayNightCycle -> DayState : enter(session)
+        activate DayState
+        DayState -> GameSession : dawn()
+        activate GameSession
+        note right of DayState
+            dawn est package-private : DayState est dans le
+            même package que GameSession, qui fait l'aube elle-même.
+        end note
+        GameSession -> Board : getCrops()
+        Board --> GameSession : List<Crop>
+        note right of GameSession
+            Chaque plante avance d'un stade (Crop.grow).
+        end note
+        GameSession -> DefenseSlots : getDefenses()
+        DefenseSlots --> GameSession : List<Defense>
+        GameSession -> Defense : onDawn()
+        GameSession -> LaneEnemy : flee()
+        note right of LaneEnemy
+            Ensuite update ne fait plus rien (hasFled) ; l'image
+            suivante, removeIf le retire de la liste, sans prime.
+        end note
+        deactivate GameSession
+        DayState -> GameSession : getMelda()
+        GameSession --> DayState : melda
+        DayState -> GameSession : getCycle()
+        GameSession --> DayState : cycle
+        DayState -> DayNightCycle : getNumber()
+        DayNightCycle --> DayState : day
+        DayState -> Melda : startIfToday(day)
+        note right of Melda
+            Le jour tiré (du 2 au 8, une fois par partie) :
+            elle commence sa promenade dans la forêt.
+        end note
+        deactivate DayState
+        deactivate DayNightCycle
+        GameSession -> Farm : isDestroyed()
+        Farm --> GameSession : false
+        GameSession -> DayNightCycle : isNight()
+        DayNightCycle --> GameSession : false
+        GameSession -> DayNightCycle : getNumber()
+        DayNightCycle --> GameSession : day
+        opt day > 8 : l'aube qui suit la nuit 8
+            GameSession -> Shop : buyUrn()
+            Shop --> GameSession : true ou false
+            note right of GameSession
+                10 000 pièces en poche : VICTORY (l'urne est achetée) ;
+                sinon DEFEAT_URN_SOLD. La partie est alors gelée.
+            end note
+        end
+        GameSession -> GameSession : notifyChanges()
+        GameSession -> Hud : onDayStarted(day)
+        opt la partie est finie (dernière aube)
+            GameSession -> Hud : onGameOver(result)
+        end
+        deactivate GameSession
+    else la ferme tombe à 0 PV pendant la nuit
+        GameScreen -> GameSession : update(delta)
+        activate GameSession
+        GameSession -> Farm : isDestroyed()
+        Farm --> GameSession : true
+        note right of GameSession
+            result = DEFEAT_FARM_DESTROYED, vérifié avant la dernière
+            aube : une ferme détruite à l'aube perd quand même.
+        end note
+        GameSession -> GameSession : notifyChanges()
+        GameSession -> Hud : onGameOver(DEFEAT_FARM_DESTROYED)
+        deactivate GameSession
+    end
+@enduml
