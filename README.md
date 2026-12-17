@@ -20,7 +20,9 @@ Le jour, on plante, on récolte et on achète des défenses. La nuit, des vagues
 - **Ma partie :** les ennemis et les vagues, avec la hiérarchie `Enemy` et les déplacements en pattern Strategy, puis le vieux Garry et son chat, les sprites et leurs licences, les diagrammes de séquence et la preuve de jouabilité.
 - Le jeu se fabrique en un seul `.jar` exécutable sous Windows et Linux. Le dossier [`docs/`](2D_game/docs) contient le cadrage, l'UML, le GDD et le support de soutenance.
 
-➡️ [README du jeu](2D_game/README.md)
+🎮 **Essayer le jeu :** avec Java 21 installé, télécharger [Cropa-1.0.0.jar](https://github.com/Yohan-AVRONSART/Projets/releases/latest/download/Cropa-1.0.0.jar) puis le lancer avec `java -jar Cropa-1.0.0.jar`.
+
+➡️ [README du jeu](2D_game/README.md) (installation détaillée, fabrication depuis le code source)
 
 ## Y.I.A Jobs : job board (React + Flask)
 

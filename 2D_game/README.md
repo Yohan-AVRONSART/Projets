@@ -36,6 +36,22 @@ Le jeu se joue entièrement à la souris. À la première partie, un tutoriel en
 
 ## Installer et lancer
 
+### Essayer le jeu en 2 minutes
+
+Pas besoin de compiler quoi que ce soit : le jeu est disponible tout prêt.
+
+1. Installer **Java 21** ou plus récent, si ce n'est pas déjà fait (voir [l'étape 1](#1-installer-java-21) plus bas).
+2. Télécharger **[Cropa-1.0.0.jar](https://github.com/Yohan-AVRONSART/Projets/releases/latest/download/Cropa-1.0.0.jar)** (environ 18 Mo), depuis la page [Releases](https://github.com/Yohan-AVRONSART/Projets/releases) du dépôt.
+3. Le lancer :
+   - **Windows** : double-cliquer sur le fichier. Si rien ne se passe, ouvrir PowerShell dans le dossier de téléchargement et taper `java -jar Cropa-1.0.0.jar` ;
+   - **Linux** : `java -jar Cropa-1.0.0.jar`.
+
+Le jeu se joue entièrement à la souris : un clic sur l'écran titre lance l'histoire, puis le tutoriel guide le premier jour.
+
+Les étapes ci-dessous servent à **fabriquer le jeu soi-même** à partir du code source.
+
+### Fabriquer le jeu depuis le code source
+
 Le jeu se fabrique en un seul fichier, `Cropa-1.0.0.jar`, qui se lance avec Java. Il contient les images, la carte, les cinématiques et les bibliothèques pour Windows, Linux et macOS (jamais essayé sur macOS) : une fois fabriqué, il se copie et se lance depuis n'importe quel dossier.
 
 ### Ce qu'il faut
@@ -66,12 +82,14 @@ La première ligne doit afficher une version qui commence par `21` ou plus (par 
 
 ### 2. Récupérer le projet
 
+Le jeu se trouve dans le dossier `2D_game` du dépôt [Projets](https://github.com/Yohan-AVRONSART/Projets).
+
 - **Avec git** :
   ```
-  git clone https://github.com/EpitechMscProPromo2029/T-JAV-501-PAR-5-1-2d_game-1.git cropa
-  cd cropa
+  git clone https://github.com/Yohan-AVRONSART/Projets.git
+  cd Projets/2D_game
   ```
-- **Sans git** : sur la page GitHub du dépôt, bouton **Code**, puis **Download ZIP**. Extraire l'archive, puis ouvrir un terminal dans le dossier extrait (celui qui contient `gradlew` et `gradlew.bat`).
+- **Sans git** : sur la [page GitHub du dépôt](https://github.com/Yohan-AVRONSART/Projets), bouton **Code**, puis **Download ZIP**. Extraire l'archive, puis ouvrir un terminal dans le dossier `Projets-main/2D_game` (celui qui contient `gradlew` et `gradlew.bat`).
 
 ### 3. Fabriquer le jeu
 
