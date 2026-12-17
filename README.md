@@ -59,6 +59,8 @@ python3 Encryptage_Caesar/encrypt_Caesar_ciphered_text.py
 python3 Encryptage_Caesar/decrypt_Caesar_ciphered_text.py
 ```
 
+➡️ [README du chiffrement de César](Encryptage_Caesar/README.md) (fonctionnement et limites connues)
+
 ---
 
 ## Contact
