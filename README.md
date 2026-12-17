@@ -16,13 +16,13 @@ Mes projets de cours (Epitech, MSc Pro) et mes projets perso, réunis dans un se
 
 Le jour, on plante, on récolte et on achète des défenses. La nuit, des vagues de taupes, de sorcières et de chauves-souris attaquent la ferme. Le but : réunir 10 000 pièces en 8 jours pour racheter l'urne du vieux Garry.
 
-- Projet du module T-JAV-501, réalisé à trois (Antonin, Axel et moi).
-- **Ma partie :** les ennemis et les vagues, avec la hiérarchie `Enemy` et les déplacements en pattern Strategy, puis le vieux Garry et son chat, les sprites et leurs licences, les diagrammes de séquence et la preuve de jouabilité.
-- Le jeu se fabrique en un seul `.jar` exécutable sous Windows et Linux. Le dossier [`docs/`](2D_game/docs) contient le cadrage, l'UML, le GDD et le support de soutenance.
+- Projet du module T-JAV-501, réalisé en équipe de trois.
+- Musique et bruitages, jeu en français et en anglais, et une version web (Java compilé en JavaScript avec TeaVM).
+- 787 tests JUnit, 89 % de couverture des branches. Le dossier [`docs/`](2D_game/docs) contient les règles, les diagrammes UML, les sprites et les sons.
 
 🎮 **Essayer le jeu :** avec Java 21 installé, télécharger [Cropa-1.0.0.jar](https://github.com/Yohan-AVRONSART/Projets/releases/latest/download/Cropa-1.0.0.jar) puis le lancer avec `java -jar Cropa-1.0.0.jar`.
 
-➡️ [README du jeu](2D_game/README.md) (installation détaillée, fabrication depuis le code source)
+➡️ [README du jeu](2D_game/README.fr.md) (installation détaillée, fabrication depuis le code source)
 
 ## Y.I.A Jobs : job board (React + Flask)
 

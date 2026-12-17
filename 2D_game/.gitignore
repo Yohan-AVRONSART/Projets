@@ -4,10 +4,10 @@
 # macOS cache files
 .DS_Store
 
-# fichiers temporaires de Windows (Paint, Office)
+# temporary files of Windows (Paint, Office)
 *.TMP
 
-# sessions de Tiled (fichiers ouverts, état de l'éditeur) : propres à chaque poste
+# Tiled sessions (open files, state of the editor): specific to each computer
 *.tiled-session
 
 # vs code config files

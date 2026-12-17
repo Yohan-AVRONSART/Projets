@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-// The waves of the 8 nights (regles_du_jeu.md §10), and the choices of track B:
+// The waves of the 8 nights (rules.md §10), and the choices of track B:
 // the list is sorted by delay, moles then bats then witches when two delays are equal,
 // the i-th enemy of a type among n comes i * 10 / n seconds after the start of the wave,
 // and the rows are those of the table, otherwise 1, 2, 3 in turn for each type.

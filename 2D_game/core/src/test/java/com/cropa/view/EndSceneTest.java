@@ -9,6 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.cropa.model.game.GameConfig;
 import com.cropa.model.game.GameResult;
 import com.cropa.model.game.GameSession;
+// Language and Texts: the words of the game in French, the language its layout was measured on.
+import com.cropa.text.Language;
+import com.cropa.text.Texts;
 import java.util.Optional;
 import java.util.Random;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +21,10 @@ import org.junit.jupiter.api.Test;
 /** Tests for {@link EndScene}. */
 class EndSceneTest {
 
+    //-------------------- CONSTANTS --------------------
+    // The texts the game shows in French, its first language: the layout was measured on them.
+    private static final Texts FRENCH = Texts.of(Language.FRENCH);
+
     //-------------------- FIELDS --------------------
     private EndScene scene;
     private RecordingCanvas canvas;
@@ -26,7 +33,7 @@ class EndSceneTest {
     // The world of the game: 560 x 320, its middle at x 280.
     @BeforeEach
     void newScene() {
-        scene = new EndScene(new Bounds(0, 0, 560, 320));
+        scene = new EndScene(new Bounds(0, 0, 560, 320), FRENCH);
         canvas = new RecordingCanvas();
     }
 
@@ -60,7 +67,8 @@ class EndSceneTest {
         scene.onGameOver(GameResult.VICTORY);
         scene.render(canvas);
 
-        assertTrue(canvas.calls.get(0).startsWith("veil "));
+        assertEquals("sprite end_victory " + new Bounds(0, 0, 560, 320), canvas.calls.get(0));
+        assertEquals(2L, canvas.extras.stream().filter(s -> s.startsWith("color ") && s.endsWith(" 0.45")).count());
         assertTrue(drew("centered VICTOIRE ! 280.0 280.0"));
         assertTrue(drew("sprite " + SpriteCatalog.FARMER_STANDING));
         assertTrue(drew("sprite " + SpriteCatalog.URN));
@@ -77,6 +85,7 @@ class EndSceneTest {
         scene.render(canvas);
 
         assertTrue(drew("centered DÉFAITE"));
+        assertEquals("sprite end_defeat " + new Bounds(0, 0, 560, 320), canvas.calls.get(0));
         assertTrue(drew("sprite " + SpriteCatalog.FARM_DESTROYED));
         assertTrue(drew("La ferme est tombée la nuit 5."));
         assertFalse(drew("sprite " + SpriteCatalog.CHMUNKS));
@@ -94,7 +103,7 @@ class EndSceneTest {
         assertFalse(drew("la nuit"));
     }
 
-    // The other defeat: M. Chmunks goes away with the urn, between Hugo and Alexis.
+    // The other defeat: M. Chmunks goes away with the urn, between Henchman 1 and Henchman 2.
     @Test
     void theUrnSoldShowsChmunksAndHisHenchmen() {
         scene.onDayStarted(9);
@@ -102,10 +111,11 @@ class EndSceneTest {
         scene.render(canvas);
 
         assertTrue(drew("centered DÉFAITE"));
-        assertTrue(drew("sprite " + SpriteCatalog.HUGO));
+        assertEquals("sprite end_defeat " + new Bounds(0, 0, 560, 320), canvas.calls.get(0));
+        assertTrue(drew("sprite " + SpriteCatalog.HENCHMAN_1));
         assertTrue(drew("sprite " + SpriteCatalog.CHMUNKS));
         assertTrue(drew("sprite " + SpriteCatalog.URN));
-        assertTrue(drew("sprite " + SpriteCatalog.ALEXIS));
+        assertTrue(drew("sprite " + SpriteCatalog.HENCHMAN_2));
         assertTrue(drew("M. Chmunks a vendu l'urne. Trop tard."));
         assertFalse(drew("sprite " + SpriteCatalog.FARM_DESTROYED));
     }
@@ -122,16 +132,45 @@ class EndSceneTest {
     }
 
     //-------------------- THE BUTTONS --------------------
-    // Asked by Axel: "Rejouer" and "Quitter", with their white outline.
+    // Only the button under the pointer changes its frame.
     @Test
     void theTwoButtonsAreShown() {
         scene.onGameOver(GameResult.DEFEAT_URN_SOLD);
-        scene.render(canvas);
+        RecordingCanvas rest = new ButtonCanvas();
+        scene.render(rest);
+        assertEndButtons(rest, SpriteCatalog.BUTTON_FRAME, SpriteCatalog.BUTTON_FRAME);
 
-        assertTrue(drew("centered Rejouer 220.0 60.0"));
-        assertTrue(drew("centered Quitter 340.0 60.0"));
-        assertTrue(drew("outline WHITE " + scene.getReplayButton()));
-        assertTrue(drew("outline WHITE " + scene.getQuitButton()));
+        for (boolean pressed : new boolean[]{false, true}) {
+            String active = pressed ? SpriteCatalog.BUTTON_PRESSED_FRAME : SpriteCatalog.BUTTON_HOVER_FRAME;
+            RecordingCanvas replay = new ButtonCanvas();
+            scene.render(replay, new Pointer(220, 54, pressed));
+            assertEndButtons(replay, active, SpriteCatalog.BUTTON_FRAME);
+
+            RecordingCanvas quit = new ButtonCanvas();
+            scene.render(quit, new Pointer(340, 54, pressed));
+            assertEndButtons(quit, SpriteCatalog.BUTTON_FRAME, active);
+        }
+    }
+
+    private void assertEndButtons(RecordingCanvas frame, String replayKey, String quitKey) {
+        assertButton(frame, replayKey, new Bounds(180, 44, 80, 19), "plainCentered Rejouer 220.0 60.0 NORMAL");
+        assertButton(frame, quitKey, new Bounds(300, 44, 80, 19), "plainCentered Quitter 340.0 60.0 NORMAL");
+        assertFalse(frame.calls.stream().anyMatch(call ->
+                call.startsWith("centered Rejouer ") || call.startsWith("centered Quitter ")));
+    }
+
+    private void assertButton(RecordingCanvas frame, String key, Bounds area, String label) {
+        int index = frame.extras.indexOf("frame " + key + " " + area + " NORMAL");
+        assertTrue(index >= 0);
+        assertEquals(label, frame.extras.get(index + 1));
+    }
+
+    // The shared recorder forwards plain text to drawCenteredText; keep the two calls distinct here.
+    private static final class ButtonCanvas extends RecordingCanvas {
+        @Override
+        public void drawPlainCenteredText(String text, float centerX, float y, TextStyle style) {
+            extras.add("plainCentered " + text + " " + centerX + " " + y + " " + style);
+        }
     }
 
     // Once the game is over, each button answers its choice, and a click elsewhere answers nothing.

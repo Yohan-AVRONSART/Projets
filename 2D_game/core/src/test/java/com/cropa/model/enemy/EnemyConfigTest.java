@@ -10,7 +10,7 @@ class EnemyConfigTest {
 
   private final EnemyConfig config = new EnemyConfig();
 
-  // The numbers of the rebalance of day 9 (regles_du_jeu.md §10): slower, tougher, harder hits.
+  // The numbers of the rebalance of day 9 (rules.md §10): slower, tougher, harder hits.
   @Test
   void batStatsMatchTheRules() {
     assertEquals(20, config.getHealth(EnemyType.BAT));

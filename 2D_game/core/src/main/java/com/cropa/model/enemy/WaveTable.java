@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-// The waves are data, not code: the numbers of regles_du_jeu.md §10 are written once, in the arrays below,
+// The waves are data, not code: the numbers of rules.md §10 are written once, in the arrays below,
 // and getWave turns them into a list of SpawnEntry. Changing a wave after a playtest means changing a number,
 // never the logic of an enemy or of WaveSpawner.
 // The choices of track B (decided with Yohan on 11/11):
@@ -34,7 +34,7 @@ public class WaveTable {
     //-------------------- THE 8 NIGHTS (§10) --------------------
     // One number per night, from night 1 (index 0) to night 8 (index 7).
     // Moles halved on day 10 (were 0, 1, 2, 4, 5, 6, 6, 8): with the bats and the witches, they emptied the field
-    // every night from night 4 (balance simulated over whole games, regles_du_jeu.md §10).
+    // every night from night 4 (balance simulated over whole games, rules.md §10).
     private static final int[] MOLES = {0, 1, 1, 2, 2, 3, 3, 4};
     private static final int[] BATS = {2, 4, 5, 6, 8, 8, 10, 12};
     private static final int[] WITCHES = {0, 0, 1, 2, 2, 3, 4, 5};

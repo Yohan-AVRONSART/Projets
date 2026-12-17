@@ -19,7 +19,7 @@ import com.cropa.model.world.Updatable;
 public abstract class Enemy implements EnemyView, Damageable, Updatable, CellCrosser {
 
     //-------------------- FIELD SHAPE --------------------
-    // The shape of the field (regles_du_jeu.md §4). Its size (3 rows of 5 columns) is Board.ROWS and Board.COLUMNS,
+    // The shape of the field (rules.md §4). Its size (3 rows of 5 columns) is Board.ROWS and Board.COLUMNS,
     // written once in the class of the field (day 10, L5: Enemy no longer keeps a copy of it). What only the enemies
     // need stays here, used by LaneEnemy (the columns it crosses), Mole and DeviateStrategy. Geometry, not balancing:
     // not in EnemyConfig. 3 cells between column 1 and the farm, so column c spans from c + 3 to c + 2 cells left.

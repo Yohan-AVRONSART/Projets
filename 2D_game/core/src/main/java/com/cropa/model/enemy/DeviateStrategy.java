@@ -5,7 +5,7 @@ import com.cropa.model.world.Board;
 import com.cropa.model.world.CropType;
 import java.util.Random;
 
-// The rule decided by the team (it goes further than "a neighbouring row" of regles_du_jeu.md §8):
+// The rule decided by the team (it goes further than "a neighbouring row" of rules.md §8):
 // in front of a crop that blocks it, the enemy goes to the nearest free row of the same column, at random if two
 // rows are as near. A free row is a cell that does not block it: a carrot does not stop the witch, she goes there.
 // It flees only when the 3 rows of the column block it: row 1 by row 0, row 3 by row 4, row 2 by 0 or 4 at random.

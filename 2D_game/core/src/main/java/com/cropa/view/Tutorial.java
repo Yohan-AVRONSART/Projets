@@ -1,10 +1,12 @@
 package com.cropa.view;
 
 // The model: the kinds of defense and of crop, whose order gives the line of the shop an arrow points at, and the side
-// of the slot it points at. List: the lines of each bubble, and the steps.
+// of the slot it points at. Texts: the words of the bubbles and of the buttons, in the language of the game.
+// List: the lines of each bubble, and the steps.
 import com.cropa.model.defense.DefenseType;
 import com.cropa.model.defense.SlotSide;
 import com.cropa.model.world.CropType;
+import com.cropa.text.Texts;
 import java.util.List;
 
 // The tutorial of the first day (day 14, asked by the jury: the player did not know what to do at the start).
@@ -20,21 +22,16 @@ import java.util.List;
 public class Tutorial {
 
     //-------------------- CONSTANTS --------------------
-    // The frame of Melda's dialog, under the farm, over the forest (x 104 to 348, y 10 to 88): neither on the HUD (top
-    // left), nor on the shop panel and the urn (right, from x 397), nor on the field (x 240 to 320, y 128 to 208).
-    // Melda never comes on day 1 (her day is drawn from 2), so the two never share it on the first day.
+    // The frame of the neighbour's dialog, under the farm, over the forest (x 104 to 348, y 10 to 88): neither on the HUD (top
+    // left), nor on the shop panel (right, from x 397) and the urn (bottom right, from x 374), nor on the field (x 240
+    // to 320, y 128 to 208).
+    // The neighbour never comes on day 1 (her day is drawn from 2), so the two never share it on the first day.
     // Package-private: the tests find the bubble drawn in it.
     static final Bounds AREA = new Bounds(104, 10, 244, 78);
-    // The text of the bubbles, cut by hand: 34 letters at most per line (the measure of Melda's dialog, HUD font; the
-    // longest line here is 207 px, for 236 inside the frame), and 3 lines at most, above the button.
+    // The text of the bubbles comes from Texts (tutorialBubbles), cut by hand: 34 letters at most per line (the measure
+    // of the neighbour's dialog, HUD font; 236 px inside the frame, TextsTest checks it), and 3 lines at most, above the button.
     // Bubbles 3 and 4 say nothing more than the hint: the player finds the effect alone (the enemy turns away,
-    // regles_du_jeu.md sections 6 and 8).
-    static final List<List<String>> BUBBLES = List.of(
-        List.of("Planter : clique sur une case", "vide du champ, puis sur une", "graine."),
-        List.of("Défendre : clique sur un", "emplacement autour du champ,", "puis sur la catapatate."),
-        List.of("Les chauves-souris n'aiment", "pas l'ail."),
-        List.of("Les sorcières n'aiment pas", "le navet."),
-        List.of("Améliorer : clique sur une", "défense, puis sur Améliorer."));
+    // rules.md sections 6 and 8).
     // The list of the shop a bubble unrolls, so the player sees what it speaks of.
     private enum Menu { NONE, PLANT, DEFENSE }
 
@@ -50,29 +47,30 @@ public class Tutorial {
     private static final int FIELD_ROW = 2;
     private static final int FIELD_COLUMN = 1;
     // The arrow points to the right, its tip 2 px before the left edge of its target, at mid-height.
+    private static final float ARROW_WIDTH = 16f, ARROW_HEIGHT = 10f;
     private static final float ARROW_GAP = 2f;
-    // The button at the bottom right of the frame, like "Passer à la suite" in Melda's: "Suivant" is 48 px wide
-    // (measured on lsans-15, the HUD font); its outline 3 px around it (x 293 to 347, inside the frame), 16 px under
-    // the top of the text and 3 px above it, like the buttons of the HUD.
-    private static final String NEXT_LABEL = "Suivant";
-    private static final float NEXT_X = 296f;
+    // The button at the bottom right of the frame, like "Passer à la suite" in the neighbour's: its outline 3 px around its
+    // words, ending at x 347 (inside the frame), 16 px under the top of the text and 3 px above it, like the buttons of
+    // the HUD. "Suivant" is 48 px wide (lsans-15, the HUD font): its outline from x 293. The button of the last bubble
+    // (asked on day 14), "Commencer à jouer", is 130 px wide: its outline from 347 - 136 = 211.
+    private static final float BUTTON_RIGHT = 347f;
     private static final float NEXT_TOP = 27f;
-    static final Bounds NEXT_BUTTON = new Bounds(NEXT_X - 3, NEXT_TOP - 16, 54, 19);
-    // The button of the last bubble (asked on day 14): "Commencer à jouer", 130 px wide (the xadvance of its letters in
-    // lsans-15). Its outline ends at x 347 like the one of "Suivant": it starts at 347 - 136 = 211.
-    private static final String START_LABEL = "Commencer à jouer";
-    private static final float START_X = 214f;
-    static final Bounds START_BUTTON = new Bounds(START_X - 3, NEXT_TOP - 16, 136, 19);
 
     //-------------------- FIELDS --------------------
     // The whole world, which the mask covers but for the target of the bubble, and the shop window whose lists the
     // bubbles open. Never replaced: final.
     private final Bounds world;
     private final ShopWindow shop;
-    // One step per bubble, same order as BUBBLES. Built once by the constructor: the cell and the slot come from the
+    // The words of the bubbles, and of the two buttons with their outline, in the language of the game.
+    private final List<List<String>> bubbles;
+    private final String nextLabel;
+    private final Bounds nextButton;
+    private final String startLabel;
+    private final Bounds startButton;
+    // One step per bubble, same order as bubbles. Built once by the constructor: the cell and the slot come from the
     // layout of the map.
     private final List<Step> steps;
-    // The bubble shown, from 0; BUBBLES.size() once the tutorial is over.
+    // The bubble shown, from 0; bubbles.size() once the tutorial is over.
     private int bubble;
 
     //-------------------- CONSTRUCTOR --------------------
@@ -85,10 +83,16 @@ public class Tutorial {
      * @param layout where the cells and the slots of the field are, for the arrows
      * @param shop the shop window, whose lists the bubbles open
      * @param shown true to show it from its first bubble, false to never show it
+     * @param texts the words of the bubbles, in the language of the game
      */
-    public Tutorial(Bounds world, BoardLayout layout, ShopWindow shop, boolean shown) {
+    public Tutorial(Bounds world, BoardLayout layout, ShopWindow shop, boolean shown, Texts texts) {
         this.world = world;
         this.shop = shop;
+        bubbles = texts.tutorialBubbles();
+        nextLabel = texts.next();
+        nextButton = buttonFor(nextLabel);
+        startLabel = texts.startPlaying();
+        startButton = buttonFor(startLabel);
         // The field (bubble 1) and its slots (bubble 5) are not in the shop: no list. The catapatate is in the
         // "Défenses" list, the garlic and the turnip in the "Planter" list: the order of the kinds is the order of the
         // lines (ShopWindow.defenseLine and plantLine). The ghost of bubble 5 takes the area of a real catapatate on
@@ -100,7 +104,7 @@ public class Tutorial {
             new Step(Menu.PLANT, ShopWindow.plantLine(CropType.TURNIP.ordinal()), false),
             new Step(Menu.NONE,
                 DefenseRenderer.slotSpriteArea(layout.getSlotBounds(SlotSide.TOP, FIELD_COLUMN)), true));
-        bubble = shown ? 0 : BUBBLES.size();
+        bubble = shown ? 0 : bubbles.size();
         openMenu();
     }
 
@@ -111,7 +115,7 @@ public class Tutorial {
      * @return true once no bubble is shown any more
      */
     public boolean isOver() {
-        return bubble >= BUBBLES.size();
+        return bubble >= bubbles.size();
     }
 
     //-------------------- DRAWING --------------------
@@ -128,27 +132,30 @@ public class Tutorial {
      * @param canvas where to draw
      */
     public void render(Canvas canvas) {
+        render(canvas, Pointer.AWAY);
+    }
+
+    /** Draws the modal controls at the current pointer. */
+    public void render(Canvas canvas, Pointer pointer) {
         if (isOver()) {
             return;
         }
         Bounds target = steps.get(bubble).target();
         shadeAround(canvas, target);
-        canvas.drawDialog(BUBBLES.get(bubble), AREA);
-        if (isLastBubble()) {
-            canvas.drawText(START_LABEL, START_X, NEXT_TOP);
-        } else {
-            canvas.drawText(NEXT_LABEL, NEXT_X, NEXT_TOP);
-        }
-        canvas.drawOutline(button(), OutlineColor.WHITE);
+        DialogFrame.draw(canvas, AREA, "portrait_garry");
+        canvas.drawDialog(bubbles.get(bubble), AREA);
+        Bounds button = button();
+        pointer.button(canvas, button, isLastBubble() ? startLabel : nextLabel, TextStyle.NORMAL);
         if (steps.get(bubble).ghost()) {
             canvas.drawSprite(SpriteCatalog.CATAPATATE_TOP, target, Tint.GHOST);
         }
-        canvas.drawArrow(new Point(target.x() - ARROW_GAP, target.y() + target.height() / 2));
+        canvas.drawSprite("tutorial_arrow", new Bounds(target.x() - ARROW_GAP - ARROW_WIDTH,
+                target.y() + (target.height() - ARROW_HEIGHT) / 2, ARROW_WIDTH, ARROW_HEIGHT));
     }
 
     //-------------------- CLICKS --------------------
-    // Called by GameScreen on every click, after Melda and before the HUD. Modal: while a bubble is shown, every click
-    // is taken (true), like Melda's while she talks, so none reaches the HUD, the shop or the field; only the one on
+    // Called by GameScreen on every click, after the neighbour and before the HUD. Modal: while a bubble is shown, every click
+    // is taken (true), like the neighbour's while she talks, so none reaches the HUD, the shop or the field; only the one on
     // the button moves the tutorial on. Once it is over, false: the game gets its clicks back.
     /**
      * Takes every click while a bubble is shown: a click on its button shows the next bubble, or closes the tutorial
@@ -169,10 +176,36 @@ public class Tutorial {
         return true;
     }
 
+    //-------------------- BUTTONS --------------------
+    // Read by the tests, which click in their middle.
+    /**
+     * Returns the "Suivant" button of the bubbles but the last one.
+     *
+     * @return its area, in world pixels
+     */
+    public Bounds nextButton() {
+        return nextButton;
+    }
+
+    /**
+     * Returns the "Commencer à jouer" button of the last bubble.
+     *
+     * @return its area, in world pixels
+     */
+    public Bounds startButton() {
+        return startButton;
+    }
+
     //-------------------- INTERNALS --------------------
     // The last bubble closes the tutorial: its button starts the game.
     private boolean isLastBubble() {
-        return bubble == BUBBLES.size() - 1;
+        return bubble == bubbles.size() - 1;
+    }
+
+    // The outline of a button: its words plus 3 px on each side, its right edge at BUTTON_RIGHT.
+    private static Bounds buttonFor(String words) {
+        float width = TextWidth.of(words) + 6;
+        return new Bounds(BUTTON_RIGHT - width, NEXT_TOP - 16, width, 19);
     }
 
     // The mask, a spotlight: four bands that cover the world but the target. Under it and above it on the whole width,
@@ -188,7 +221,7 @@ public class Tutorial {
 
     // The button of the bubble shown: "Commencer à jouer" on the last one, "Suivant" on the others.
     private Bounds button() {
-        return isLastBubble() ? START_BUTTON : NEXT_BUTTON;
+        return isLastBubble() ? startButton : nextButton;
     }
 
     // Called when a bubble comes: by the constructor for the first one, by handleClick for the next ones. The shop

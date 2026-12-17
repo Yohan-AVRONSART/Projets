@@ -151,7 +151,7 @@ public class EnemyConfig {
     }
 
     // After its last meal, the mole leaves the board. 2 since day 10 (was 3): with 3 meals, the moles of the late
-    // nights ate the whole field, whatever the defense (balance simulated over whole games, regles_du_jeu.md §10).
+    // nights ate the whole field, whatever the defense (balance simulated over whole games, rules.md §10).
     /**
      * Returns the number of meals after which the mole leaves.
      *

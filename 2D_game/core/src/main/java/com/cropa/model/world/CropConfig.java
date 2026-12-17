@@ -36,7 +36,7 @@ public class CropConfig {
 
     seedPrices.put(CropType.PUMPKIN, 50);
     // 1000 since day 10 (800 on day 9, 700 before): the pumpkin, 3 nights exposed to the witches and the moles,
-    // is the crop that pays for the urn; simulated over whole games (regles_du_jeu.md §10).
+    // is the crop that pays for the urn; simulated over whole games (rules.md §10).
     stageValues.put(CropType.PUMPKIN, new int[] {0, 70, 210, 1000});
   }
 

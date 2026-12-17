@@ -4,9 +4,13 @@ package com.cropa.view;
 // that tells whether it is day (canAct) and gives the shop, the field, the defenses of the field and the urn; a cell of
 // the field, the crop on it and the kinds of crop the list offers, and what stands on a cell (Occupant), asked whether
 // it can be harvested.
-// Java: the offers of the shop (List), the French names by kind, Optional for "nothing open" and for "no defense
-// picked yet" without null, OptionalInt for "no line chosen yet" and for what a harvest brings.
+// Java: the offers of the shop (List), Optional for "nothing open" and for "no defense picked yet" without null,
+// OptionalInt for "no line chosen yet" and for what a harvest brings.
 // CropConfig (day 14): the value of each crop once ripe, shown next to its price in the "Planter" list.
+// Texts: the words of the shop and the names of the crops and defenses, in the language of the game.
+// Cue and CuePlayer (20/11): the sounds of the shop, and what plays them (the Jukebox in the game, a list in the tests).
+import com.cropa.model.defense.Bramble;
+import com.cropa.model.defense.SlotSide;
 import com.cropa.model.defense.Defense;
 import com.cropa.model.defense.DefenseOffer;
 import com.cropa.model.defense.DefenseSlot;
@@ -17,8 +21,10 @@ import com.cropa.model.world.Crop;
 import com.cropa.model.world.CropConfig;
 import com.cropa.model.world.CropType;
 import com.cropa.model.world.Occupant;
+import com.cropa.text.Texts;
+import com.cropa.view.audio.Cue;
+import com.cropa.view.audio.CuePlayer;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 
@@ -32,10 +38,13 @@ import java.util.OptionalInt;
 // The "Défenses" list opens two ways too. From the button: an offer picked waits for a click on a slot or a cell.
 // From an empty slot (day 14): the player picks the catapatate, and it is bought on that slot at once; the scarecrow
 // and the bramble, which go on the field, are grey there.
-// Bottom right, by day: the urn, the goal of the game, a button like the others (white outline).
+// Bottom right, by day: the urn, the goal of the game, a button like the others (white outline), left of the sound
+// button of the HUD.
 // It also decides what a click on a cell or a slot does (handleCellClick, handleSlotClick), so this order is tested
 // without a window.
 // Every clickable area has a white outline. No libGDX: it draws through Canvas and receives clicks as world points.
+// Each click makes its sound (20/11): a list or a panel that opens, a button or a line picked, a seed planted, a defense
+// placed or upgraded, a crop sold, and a refusal when the shop says no (not enough money, a taken place, the night).
 /**
  * The shop on screen: the "Planter" button and its list (the four seeds, with their price and their value once ripe),
  * the "Défenses" button and its list (the three defenses, with their price), also opened by an empty slot, the urn by
@@ -51,13 +60,20 @@ public class ShopWindow {
     private static final float PANEL_X = 400f;
     private static final float FIRST_ROW_TOP = 312f;
     private static final float ROW_SPACING = 24f;
-    // The width of the panel: its longest title, "Épouvantail N1 100%", is 138 px wide, plus 3 px on each side.
+    // The width of the panel: its longest title, "Épouvantail N1 100%", is 138 px wide, plus 3 px on each side. The
+    // English texts are shorter (TextsTest checks it).
     private static final float PANEL_WIDTH = 144f;
-    // Row 0: "Planter" is 46 px wide in the default font, "Défenses" 63 px. The second button starts 64 px after the
-    // first one: 12 px of gap between their outlines.
-    private static final float DEFENSE_BUTTON_X = 464f;
-    // The urn, alone at the bottom right of the world: far from the lists, which never reach it.
+    // Row 0: the outline of each button is 3 px wider than its words on each side ("Planter" is 46 px wide in the
+    // default font, "Défenses" 63 px), and 12 px of gap between the two outlines.
+    private static final float BUTTON_GAP = 12f;
+    // The urn, at the bottom right of the world: far from the lists, which never reach it. Since 20/11 the sound button
+    // of the HUD takes the corner (from x 473 at most), and the urn stands left of it: its outline ends at x 469, 4 px
+    // before. "Acheter l'urne" is 89 px wide ("Buy the urn" 74): the outline holds the French words, so it starts at
+    // x 374, 26 px right of the dialog frame of the tutorial and of the neighbour (it ends at x 348, on the same line).
+    // The price is no longer on the button: the gauge of the HUD shows it.
     private static final float URN_TOP = 24f;
+    private static final float URN_RIGHT = 469f;
+    private static final float URN_WIDTH = 95f;
     // The lines of the "Planter" list: the four crops, in the order of CropType. Rows 1 to 4.
     private static final int PLANT_LINES = CropType.values().length;
     // The lines of the "Défenses" list: one per kind of defense (GameSession creates one offer per DefenseType). Rows 1 to 3.
@@ -68,42 +84,39 @@ public class ShopWindow {
     private static final int REMOVE_ROW = 3;
     // The rows of the panel of a crop: the same title row, then "Vendre".
     private static final int SELL_ROW = 2;
-    // Where a click acts. Public: the tests click in their middle instead of copying numbers.
-    // In the default font, "Améliorer (100)" and "Améliorer (200)" are 100 px wide, plus 3 px on each side.
-    /** The "Planter" button: opens or closes the list of the crops. */
-    public static final Bounds PLANT_BUTTON = rowBounds(0, 52);
-    /** The "Défenses" button: opens or closes the list of the defenses. */
-    public static final Bounds DEFENSE_BUTTON = rowBounds(DEFENSE_BUTTON_X, 0, 69);
-    /** The "Améliorer" line of the panel of a defense: upgrades it. */
-    public static final Bounds UPGRADE_BUTTON = rowBounds(UPGRADE_ROW, 106);
+    // Where a click acts. Public: the tests click in their middle instead of copying numbers. The buttons whose
+    // outline fits their words ("Planter", "Défenses", "Améliorer") are fields, sized from the words of the language.
     /** The "Retirer" line of the panel of a defense: removes it for nothing and frees its cell or its slot. */
     public static final Bounds REMOVE_BUTTON = rowBounds(REMOVE_ROW, PANEL_WIDTH);
     /** The "Vendre" line of the panel of a crop: sells it, by day only. */
     public static final Bounds SELL_BUTTON = rowBounds(SELL_ROW, PANEL_WIDTH);
-    // "Urne, 10000 pièces" is 126 px wide: the width of the panel holds it.
     /** The urn of the shop: buys it, by day only. */
-    public static final Bounds URN_BUTTON = new Bounds(PANEL_X - 3, URN_TOP - 16, PANEL_WIDTH, 19);
+    public static final Bounds URN_BUTTON = new Bounds(URN_RIGHT - URN_WIDTH, URN_TOP - 16, URN_WIDTH, 19);
     // The whole lists, and the whole panel of a defense, under the buttons. A click inside never goes through to the board.
     private static final Bounds LIST_AREA = rowsBounds(1, PLANT_LINES);
     private static final Bounds DEFENSE_LIST_AREA = rowsBounds(1, DEFENSE_LINES);
     private static final Bounds PANEL = rowsBounds(TITLE_ROW, REMOVE_ROW);
-    // In French: this is what the player reads. The three kinds of DefenseType, each with its name.
-    private static final Map<DefenseType, String> NAMES = Map.of(
-            DefenseType.CATAPATATE, "Catapatate",
-            DefenseType.SCARECROW, "Épouvantail",
-            DefenseType.BRAMBLE, "Ronce");
-    // The four crops of the "Planter" list, in French too.
-    private static final Map<CropType, String> CROP_NAMES = Map.of(
-            CropType.CARROT, "Carotte",
-            CropType.TURNIP, "Navet",
-            CropType.GARLIC, "Ail",
-            CropType.PUMPKIN, "Citrouille");
+    private static final Bounds CROP_PANEL = rowsBounds(TITLE_ROW, SELL_ROW);
+    // The price written in the upgrade button when its width is measured: the upgrades cost 100 or 200 (DefenseConfig),
+    // three digits, so "Améliorer (100)" is as wide as "Améliorer (200)", 100 px.
+    private static final int UPGRADE_PRICE_SAMPLE = 100;
 
     //-------------------- FIELDS --------------------
+    // The words of the shop and the names of the crops and the defenses, in the language of the game.
+    private static final int DETAIL_WIDTH = 172, LINE_HEIGHT = 18;
+    private static final int STARS = 3, STAR_SIZE = 8, WEAR_WIDTH = 60;
+    private final Texts texts;
+    // The two buttons of row 0 and the upgrade line, sized once by the constructor from their words.
+    private final Bounds plantButton;
+    private final Bounds defenseButton;
+    private final Bounds upgradeButton;
     // Asked whether it is day, for its shop, for the defenses of the field and for the urn. It never changes: final.
     private final GameSession session;
-    // The price of the urn, shown on its line. Given by GameScreen, read in GameConfig: no number of the rules here.
+    // The price of the urn: its button stays grey below it. Given by GameScreen, read in GameConfig: no number of the
+    // rules here.
     private final int urnPrice;
+    // Plays the sounds of the shop. Given by GameScreen: the shop does not know whether the sound is cut.
+    private final CuePlayer cues;
     // The values of the crops, the same object the session plants with (GameConfig.getCropConfig): read only, for the
     // value of a ripe crop in the "Planter" list.
     private final CropConfig crops;
@@ -133,13 +146,50 @@ public class ShopWindow {
      * Creates the shop of a game, with every panel closed.
      *
      * @param session the game, asked whether actions are allowed (day) or not (night)
-     * @param urnPrice the price of the urn, shown on its line
+     * @param urnPrice the price of the urn: its button stays grey below it
      * @param crops the values of the crops, for the value of a ripe crop shown in the "Planter" list
+     * @param texts the words of the shop, in the language of the game
+     * @param cues plays the sounds of the shop
      */
-    public ShopWindow(GameSession session, int urnPrice, CropConfig crops) {
+    public ShopWindow(GameSession session, int urnPrice, CropConfig crops, Texts texts, CuePlayer cues) {
         this.session = session;
+        this.cues = cues;
         this.urnPrice = urnPrice;
         this.crops = crops;
+        this.texts = texts;
+        plantButton = rowBounds(0, buttonWidth(texts.plant()));
+        float defenseX = PANEL_X + plantButton.width() + BUTTON_GAP;
+        defenseButton = rowBounds(defenseX, 0, buttonWidth(texts.defenses()));
+        upgradeButton = rowBounds(UPGRADE_ROW, buttonWidth(texts.upgrade(UPGRADE_PRICE_SAMPLE)));
+    }
+
+    //-------------------- BUTTONS --------------------
+    // Read by the tests, which click in their middle, and by the tutorial.
+    /**
+     * Returns the "Planter" button: it opens or closes the list of the crops.
+     *
+     * @return its area, in world pixels
+     */
+    public Bounds plantButton() {
+        return plantButton;
+    }
+
+    /**
+     * Returns the "Défenses" button: it opens or closes the list of the defenses.
+     *
+     * @return its area, in world pixels
+     */
+    public Bounds defenseButton() {
+        return defenseButton;
+    }
+
+    /**
+     * Returns the "Améliorer" line of the panel of a defense: it upgrades it.
+     *
+     * @return its area, in world pixels
+     */
+    public Bounds upgradeButton() {
+        return upgradeButton;
     }
 
     //-------------------- OPENING --------------------
@@ -243,7 +293,7 @@ public class ShopWindow {
         return current();
     }
 
-    // Public and static: the test clicks in the middle of a line, the same way it does on UPGRADE_BUTTON.
+    // Public and static: the test clicks in the middle of a line, the same way it does on upgradeButton().
     // Line 0 (the carrot) is on row 1, right under the "Planter" button.
     /**
      * Returns the clickable area of a line of the "Planter" list.
@@ -311,16 +361,18 @@ public class ShopWindow {
      * @return {@code true} if the click landed on a button, the urn, a list or a panel
      */
     public boolean handleClick(float x, float y) {
-        if (PLANT_BUTTON.contains(x, y)) {
+        if (plantButton.contains(x, y)) {
             toggleList();
             return true;
         }
-        if (DEFENSE_BUTTON.contains(x, y)) {
+        if (defenseButton.contains(x, y)) {
             toggleDefenseList();
             return true;
         }
         if (session.getCycle().canAct() && URN_BUTTON.contains(x, y)) {
-            session.buyUrn();
+            if (!session.buyUrn()) {
+                cues.play(Cue.UI_REFUSED);
+            }
             return true;
         }
         if (listShown()) {
@@ -337,13 +389,14 @@ public class ShopWindow {
             close();
             return false;
         }
-        if (showsUpgrade(defense.get()) && UPGRADE_BUTTON.contains(x, y)) {
-            session.getShop().upgrade(defense.get());
+        if (showsUpgrade(defense.get()) && upgradeButton.contains(x, y)) {
+            confirm(session.getShop().upgrade(defense.get()), Cue.DEFENSE_UPGRADE);
             return true;
         }
         if (showsRemove() && REMOVE_BUTTON.contains(x, y)) {
             remove();
             close();
+            cues.play(Cue.UI_CLICK);
             return true;
         }
         if (PANEL.contains(x, y)) {
@@ -365,12 +418,14 @@ public class ShopWindow {
      */
     public void handleSlotClick(DefenseSlot slot) {
         if (pendingOffer.isPresent()) {
-            if (session.getCycle().canAct() && session.getShop().buyDefense(pendingOffer.get(), slot)) {
+            if (confirm(session.getCycle().canAct() && session.getShop().buyDefense(pendingOffer.get(), slot),
+                    Cue.DEFENSE_PLACE)) {
                 close();
             }
             return;
         }
         slot.getDefense().ifPresentOrElse(defense -> openSlotPanel(slot, defense), () -> openDefenseListFor(slot));
+        cues.play(Cue.UI_SHOP_OPEN);
     }
 
     // The panel of the defense, then the slot it stands on is remembered, for "Retirer" (day 14). openFor first: it
@@ -400,29 +455,31 @@ public class ShopWindow {
      */
     public void handleCellClick(Cell cell) {
         if (pendingOffer.isPresent()) {
-            if (session.getCycle().canAct() && session.getShop().buyDefense(pendingOffer.get(), cell)) {
+            if (confirm(session.getCycle().canAct() && session.getShop().buyDefense(pendingOffer.get(), cell),
+                    Cue.DEFENSE_PLACE)) {
                 close();
             }
             return;
         }
         if (hasPendingChoice()) {
-            if (session.getCycle().canAct() && buy(chosenLine.getAsInt(), cell)) {
+            if (confirm(session.getCycle().canAct() && buy(chosenLine.getAsInt(), cell), Cue.PLANT)) {
                 close();
             }
             return;
         }
         openFor(cell);
+        cues.play(Cue.UI_SHOP_OPEN);
     }
 
     // The panel of a crop: "Vendre", by day only, sells it through the shop and closes the panel. Elsewhere in the
     // panel, kept; outside, the panel closes and false lets GameScreen look at the board (a click elsewhere cancels).
     private boolean handleCropClick(float x, float y) {
         if (session.getCycle().canAct() && SELL_BUTTON.contains(x, y)) {
-            clickedCell.ifPresent(cell -> session.getShop().sell(cell));
+            clickedCell.ifPresent(cell -> confirm(session.getShop().sell(cell), Cue.HARVEST));
             close();
             return true;
         }
-        if (PANEL.contains(x, y)) {
+        if (CROP_PANEL.contains(x, y)) {
             return true;
         }
         close();
@@ -430,11 +487,14 @@ public class ShopWindow {
     }
 
     // The button: a shown list rolls up; otherwise the list unrolls, with no line picked, and whatever was open closes.
+    // The sound here, not in showPlantList: the tutorial also unrolls the list, without a click of the player.
     private void toggleList() {
         if (listShown()) {
             close();
+            cues.play(Cue.UI_CLICK);
         } else {
             showPlantList();
+            cues.play(Cue.UI_SHOP_OPEN);
         }
     }
 
@@ -442,8 +502,10 @@ public class ShopWindow {
     private void toggleDefenseList() {
         if (defenseListShown) {
             close();
+            cues.play(Cue.UI_CLICK);
         } else {
             showDefenseList();
+            cues.play(Cue.UI_SHOP_OPEN);
         }
     }
 
@@ -461,8 +523,12 @@ public class ShopWindow {
             return true;
         }
         for (int line = 0; line < PLANT_LINES; line++) {
-            if (plantLine(line).contains(x, y) && canAfford(plantPrice(line))) {
-                pickLine(line);
+            if (plantLine(line).contains(x, y)) {
+                if (canAfford(plantPrice(line))) {
+                    pickLine(line);
+                } else {
+                    cues.play(Cue.UI_REFUSED);
+                }
             }
         }
         return true;
@@ -484,8 +550,12 @@ public class ShopWindow {
         }
         List<DefenseOffer> offers = session.getShop().getDefenseOffers();
         for (int line = 0; line < offers.size(); line++) {
-            if (defenseLine(line).contains(x, y) && canBuyHere(offers.get(line))) {
-                pickOffer(offers.get(line));
+            if (defenseLine(line).contains(x, y)) {
+                if (canBuyHere(offers.get(line))) {
+                    pickOffer(offers.get(line));
+                } else {
+                    cues.play(Cue.UI_REFUSED);
+                }
             }
         }
         return true;
@@ -496,9 +566,10 @@ public class ShopWindow {
     private void pickOffer(DefenseOffer offer) {
         if (clickedSlot.isEmpty()) {
             pendingOffer = Optional.of(offer);
+            cues.play(Cue.UI_CLICK);
             return;
         }
-        if (session.getShop().buyDefense(offer, clickedSlot.get())) {
+        if (confirm(session.getShop().buyDefense(offer, clickedSlot.get()), Cue.DEFENSE_PLACE)) {
             close();
         }
     }
@@ -515,10 +586,11 @@ public class ShopWindow {
     private void pickLine(int line) {
         if (listFromButton) {
             chosenLine = OptionalInt.of(line);
+            cues.play(Cue.UI_CLICK);
             return;
         }
         Optional<Cell> cell = plantCell();
-        if (cell.isPresent() && buy(line, cell.get())) {
+        if (cell.isPresent() && confirm(buy(line, cell.get()), Cue.PLANT)) {
             close();
         }
     }
@@ -526,6 +598,13 @@ public class ShopWindow {
     // The seed of the line, bought by the shop, which checks the money and the cell: a refusal costs nothing.
     private boolean buy(int line, Cell cell) {
         return session.getShop().buySeed(CropType.values()[line], cell);
+    }
+
+    // The sound of an answer of the shop: the sound of what was done, or the refusal. Returns the answer, so the caller
+    // still decides what closes.
+    private boolean confirm(boolean done, Cue sound) {
+        cues.play(done ? sound : Cue.UI_REFUSED);
+        return done;
     }
 
     //-------------------- DRAWING --------------------
@@ -541,35 +620,53 @@ public class ShopWindow {
      * @param canvas where to draw
      */
     public void render(Canvas canvas) {
-        canvas.drawText("Planter", PANEL_X, rowTop(0));
-        canvas.drawOutline(PLANT_BUTTON, OutlineColor.WHITE);
-        canvas.drawText("Défenses", DEFENSE_BUTTON_X, rowTop(0));
-        canvas.drawOutline(DEFENSE_BUTTON, OutlineColor.WHITE);
+        render(canvas, Pointer.AWAY);
+    }
+
+    /** Draws the stall first so the awning never obscures the menu buttons. */
+    public void render(Canvas canvas, Pointer pointer) {
+        if (isOpen()) {
+            Bounds area = PANEL;
+            if (listShown()) area = LIST_AREA;
+            else if (defenseListShown) area = DEFENSE_LIST_AREA;
+            else if (currentCrop().isPresent()) area = CROP_PANEL;
+            Bounds stall = DialogFrame.around(area);
+            if (area == CROP_PANEL) {
+                // Keep the awning and side borders in place, with the base flush with the sell row.
+                stall = new Bounds(stall.x(), area.y(), stall.width(), stall.height() - DialogFrame.BORDER);
+            }
+            canvas.drawFrame(SpriteCatalog.STALL_FRAME, stall, Tint.NORMAL);
+            canvas.drawSprite("stall_awning", new Bounds(stall.x(), area.y() + area.height(), stall.width(), 16));
+            if (area == PANEL || area == CROP_PANEL) canvas.drawFrame(SpriteCatalog.PANEL_FRAME, area, Tint.NORMAL);
+        }
+        pointer.button(canvas, plantButton, texts.plant(), TextStyle.NORMAL);
+        pointer.button(canvas, defenseButton, texts.defenses(), TextStyle.NORMAL);
         if (session.getCycle().canAct()) {
             TextStyle style = canAfford(urnPrice) ? TextStyle.NORMAL : TextStyle.GREYED;
-            canvas.drawText("Urne, " + urnPrice + " pièces", PANEL_X, URN_TOP, style);
-            canvas.drawOutline(URN_BUTTON, OutlineColor.WHITE);
+            pointer.button(canvas, URN_BUTTON, texts.urnOffer(), style);
         }
         if (listShown()) {
-            drawList(canvas);
+            drawList(canvas, pointer);
         }
         if (defenseListShown) {
-            drawDefenseList(canvas);
+            drawDefenseList(canvas, pointer);
         }
-        currentCrop().ifPresent(crop -> drawCrop(canvas, crop));
-        current().ifPresent(defense -> drawDefense(canvas, defense));
+        currentCrop().ifPresent(crop -> drawCrop(canvas, crop, pointer));
+        current().ifPresent(defense -> drawDefense(canvas, defense, pointer));
     }
 
     // One line per crop, in the order of CropType: the order of the rules (section 5).
     // By day, a white outline marks each line the player can pay as clickable; at night, no outline and every line
     // grey. A line too expensive is grey too, without outline (asked by Axel on day 9).
-    private void drawList(Canvas canvas) {
+    private void drawList(Canvas canvas, Pointer pointer) {
         boolean canBuy = session.getCycle().canAct();
         for (int line = 0; line < PLANT_LINES; line++) {
             boolean affordable = canAfford(plantPrice(line));
-            canvas.drawText(plantLabel(line), PANEL_X, rowTop(line + 1), styleOf(line, canBuy && affordable));
-            if (canBuy && affordable) {
-                canvas.drawOutline(plantLine(line), OutlineColor.WHITE);
+            CropType type = CropType.values()[line];
+            card(canvas, pointer, plantLine(line), plantLabel(line), styleOf(line, canBuy && affordable));
+            if (pointer.over(plantLine(line))) {
+                detail(canvas, type.name(), texts.name(type), plantPrice(line), texts.effect(type),
+                        styleOf(line, canBuy && affordable));
             }
         }
     }
@@ -578,18 +675,42 @@ public class ShopWindow {
     // Grey at night, grey when too expensive or, from an empty slot, when it goes on the field (canBuyHere), and grey
     // for every offer but the picked one: != compares the objects, the shop has one per kind. The outline only on the
     // offers the player can buy now.
-    private void drawDefenseList(Canvas canvas) {
+    private void drawDefenseList(Canvas canvas, Pointer pointer) {
         List<DefenseOffer> offers = session.getShop().getDefenseOffers();
         for (int line = 0; line < offers.size(); line++) {
             DefenseOffer offer = offers.get(line);
             boolean canBuy = session.getCycle().canAct() && canBuyHere(offer);
             boolean notThePickedOne = pendingOffer.isPresent() && pendingOffer.get() != offer;
             TextStyle style = !canBuy || notThePickedOne ? TextStyle.GREYED : TextStyle.NORMAL;
-            String label = NAMES.get(offer.getType()) + " (" + offer.getPrice() + ")";
-            canvas.drawText(label, PANEL_X, rowTop(line + 1), style);
-            if (canBuy) {
-                canvas.drawOutline(defenseLine(line), OutlineColor.WHITE);
+            String label = texts.name(offer.getType()) + " (" + offer.getPrice() + ")";
+            String type = offer.getType().name();
+            Bounds area = defenseLine(line);
+            card(canvas, pointer, area, label, style);
+            if (pointer.over(area)) {
+                detail(canvas, type, texts.name(offer.getType()), offer.getPrice(), texts.effect(offer.getType()), style);
             }
+        }
+    }
+
+    private static void card(Canvas canvas, Pointer pointer, Bounds area, String label, TextStyle style) {
+        canvas.drawFrame(pointer.frame("card", area, style == TextStyle.GREYED), area, Tint.NORMAL);
+        canvas.drawPlainText(label, area.x() + 3, area.y() + 16, style);
+    }
+
+    private static String icon(String type) {
+        return "icon_" + type.toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** Keep the detail panel clear of the stall. */
+    private static void detail(Canvas canvas, String type, String name, int price, List<String> effect, TextStyle style) {
+        float top = rowTop(UPGRADE_ROW);
+        float height = 32 + LINE_HEIGHT * effect.size();
+        float x = LIST_AREA.x() - 16 - DETAIL_WIDTH;
+        canvas.drawFrame(SpriteCatalog.PANEL_FRAME, new Bounds(x, top - height, DETAIL_WIDTH, height), Tint.NORMAL);
+        canvas.drawSprite(icon(type), new Bounds(x + 6, top - 25, 20, 20));
+        canvas.drawPlainText(name + " (" + price + ")", x + 30, top - 7, style);
+        for (int i = 0; i < effect.size(); i++) {
+            canvas.drawPlainText(effect.get(i), x + 6, top - 28 - LINE_HEIGHT * i, style);
         }
     }
 
@@ -598,13 +719,12 @@ public class ShopWindow {
     // the word starts, only GdxCanvas knows the font.
     // Then by day "Vendre (40)": the price is what the shop will pay, the value of its current stage. At night, no
     // button: the panel can still be read.
-    private void drawCrop(Canvas canvas, Crop crop) {
+    private void drawCrop(Canvas canvas, Crop crop, Pointer pointer) {
         Growth growth = Growth.of(crop);
-        String title = CROP_NAMES.get(crop.getType()) + ", " + growth.getLabel();
-        canvas.drawText(title, PANEL_X, rowTop(TITLE_ROW), growth.getStyle());
+        String title = texts.name(crop.getType()) + ", " + growth.label(texts);
+        canvas.drawPlainText(title, PANEL_X, rowTop(TITLE_ROW), growth.getStyle());
         if (session.getCycle().canAct()) {
-            canvas.drawText("Vendre (" + crop.getValue() + ")", PANEL_X, rowTop(SELL_ROW));
-            canvas.drawOutline(SELL_BUTTON, OutlineColor.WHITE);
+            pointer.button(canvas, SELL_BUTTON, texts.sell(crop.getValue()), TextStyle.NORMAL);
         }
     }
 
@@ -622,7 +742,7 @@ public class ShopWindow {
     private String plantLabel(int line) {
         CropType type = CropType.values()[line];
         int ripeValue = crops.getValue(type, crops.getStageCount(type) - 1);
-        return CROP_NAMES.get(type) + " " + plantPrice(line) + " -> " + ripeValue;
+        return texts.name(type) + " " + plantPrice(line) + " -> " + ripeValue;
     }
 
     // The price of a line of the "Planter" list: the seed of its crop.
@@ -636,22 +756,39 @@ public class ShopWindow {
     // Third row, "Retirer", by day (showsRemove): the bramble (asked by Axel on day 10: it is not harvested, it is
     // removed, for nothing), the scarecrow and the catapatate opened from its slot (day 14, for nothing too).
     // The white outlines mark the clickable areas.
-    private void drawDefense(Canvas canvas, Defense defense) {
-        String title = NAMES.get(defense.getType()) + " N" + defense.getLevel() + " " + defense.getDurability() + "%";
-        canvas.drawText(title, PANEL_X, rowTop(TITLE_ROW));
+    private void drawDefense(Canvas canvas, Defense defense, Pointer pointer) {
+        int level = defense.getLevel();
+        String title = texts.name(defense.getType()) + " " + texts.level(level);
+        float top = rowTop(TITLE_ROW);
+        canvas.drawPlainText(title, PANEL_X, top, TextStyle.NORMAL);
+        for (int i = 0; i < STARS; i++) {
+            float x = PANEL.x() + PANEL.width() - 3 - (STARS - i) * STAR_SIZE;
+            canvas.drawSprite(i < level ? "star_full" : "star_empty", new Bounds(x, top - STAR_SIZE, STAR_SIZE, STAR_SIZE));
+        }
+        float y = top - 19;
+        int wear = defense.getDurability();
+        canvas.drawSprite("wearbar_back", new Bounds(PANEL_X, y, WEAR_WIDTH, 5));
+        if (wear > 0) canvas.drawSprite("wearbar_fill_" + DefenseRenderer.wear(wear),
+                new Bounds(PANEL_X, y + 1, WEAR_WIDTH * wear / 100f, 3));
         if (!defense.canUpgrade()) {
-            canvas.drawText("Niveau max", PANEL_X, rowTop(UPGRADE_ROW));
+            canvas.drawPlainText(texts.maxLevel(), PANEL_X, rowTop(UPGRADE_ROW), TextStyle.NORMAL);
         } else if (showsUpgrade(defense)) {
             boolean affordable = canAfford(defense.getUpgradePrice());
             TextStyle style = affordable ? TextStyle.NORMAL : TextStyle.GREYED;
-            canvas.drawText("Améliorer (" + defense.getUpgradePrice() + ")", PANEL_X, rowTop(UPGRADE_ROW), style);
-            if (affordable) {
-                canvas.drawOutline(UPGRADE_BUTTON, OutlineColor.WHITE);
-            }
+            pointer.button(canvas, upgradeButton, texts.upgrade(defense.getUpgradePrice()), style);
+            String base = switch (defense.getType()) {
+                case CATAPATATE -> selectedSlot.map(slot -> slot.getSide() == SlotSide.BOTTOM)
+                        .orElse(false) ? SpriteCatalog.CATAPATATE_BOTTOM : SpriteCatalog.CATAPATATE_TOP;
+                case SCARECROW -> "scarecrow";
+                case BRAMBLE -> ((Bramble) defense).spriteKey();
+            };
+            float x = PANEL.x() + PANEL.width() - 25;
+            float yPreview = rowTop(UPGRADE_ROW) - 12;
+            canvas.drawSprite("upgrade_arrow", new Bounds(x, yPreview + 2, 8, 8));
+            canvas.drawSprite(base + DefenseRenderer.material(level + 1), new Bounds(x + 9, yPreview, 12, 12));
         }
         if (showsRemove()) {
-            canvas.drawText("Retirer", PANEL_X, rowTop(REMOVE_ROW));
-            canvas.drawOutline(REMOVE_BUTTON, OutlineColor.WHITE);
+            pointer.button(canvas, REMOVE_BUTTON, texts.remove(), TextStyle.NORMAL);
         }
     }
 
@@ -732,6 +869,11 @@ public class ShopWindow {
     // The top of the text of a row. Static: the constants above use it.
     private static float rowTop(int row) {
         return FIRST_ROW_TOP - ROW_SPACING * row;
+    }
+
+    // The outline of a button: its words, plus 3 px on each side.
+    private static float buttonWidth(String words) {
+        return TextWidth.of(words) + 6;
     }
 
     // One row, clickable: its bubble goes from 16 px under the top of its text to 3 px above it, and starts 3 px

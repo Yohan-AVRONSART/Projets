@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 // Java: the images collected scene after scene, and the lists of scenes.
+// Language and Texts: the words of the game in French, the language its layout was measured on.
+import com.cropa.text.Language;
+import com.cropa.text.Texts;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -13,6 +16,10 @@ import org.junit.jupiter.api.Test;
 // No window and no image: the cinematic draws on a RecordingCanvas, which only writes down the keys it receives.
 /** Tests for {@link Cinematic}. */
 class CinematicTest {
+
+    //-------------------- CONSTANTS --------------------
+    // The texts the game shows in French, its first language: the layout was measured on them.
+    private static final Texts FRENCH = Texts.of(Language.FRENCH);
 
     //-------------------- FIELDS --------------------
     // The world of the game: 560 x 320.
@@ -27,7 +34,7 @@ class CinematicTest {
     // Asked by the J11 sheet: 3 scenes, 3 clicks; isOver() true at the third click, not before.
     @Test
     void threeScenesAreOverAtTheThirdClick() {
-        Cinematic cinematic = new Cinematic(WORLD, THREE_SCENES);
+        Cinematic cinematic = new Cinematic(WORLD, THREE_SCENES, FRENCH);
 
         assertFalse(cinematic.isOver());
         assertTrue(cinematic.handleClick());
@@ -41,7 +48,7 @@ class CinematicTest {
     // Once it is over, a click is not used: it goes to the game.
     @Test
     void aClickAfterTheEndIsNotUsed() {
-        Cinematic cinematic = new Cinematic(WORLD, THREE_SCENES);
+        Cinematic cinematic = new Cinematic(WORLD, THREE_SCENES, FRENCH);
         cinematic.handleClick();
         cinematic.handleClick();
         cinematic.handleClick();
@@ -53,7 +60,7 @@ class CinematicTest {
     // No scene: over at once, and no click is used.
     @Test
     void anEmptyCinematicIsOverAtOnce() {
-        Cinematic cinematic = new Cinematic(WORLD, List.of());
+        Cinematic cinematic = new Cinematic(WORLD, List.of(), FRENCH);
 
         assertTrue(cinematic.isOver());
         assertFalse(cinematic.handleClick());
@@ -65,7 +72,7 @@ class CinematicTest {
     // at y 36, then "Cliquer pour continuer" in small, its top at y 13.
     @Test
     void drawsTheCurrentSceneOverTheWholeWorld() {
-        Cinematic cinematic = new Cinematic(WORLD, THREE_SCENES);
+        Cinematic cinematic = new Cinematic(WORLD, THREE_SCENES, FRENCH);
         cinematic.handleClick();
         RecordingCanvas canvas = new RecordingCanvas();
 
@@ -74,14 +81,39 @@ class CinematicTest {
         assertEquals(List.of(
                 "sprite second " + WORLD,
                 "veil " + new Bounds(0, 0, 560, 44) + " 0.7",
-                "centered Line 2 280.0 36.0",
+                "centered  280.0 36.0",
                 "label Cliquer pour continuer 280.0 13.0"), canvas.calls);
+        cinematic.update(0.15f);
+        canvas.calls.clear();
+        cinematic.render(canvas);
+        assertEquals("centered Line 2 280.0 36.0", canvas.calls.get(2));
+    }
+
+    // A click during typing starts a fresh line; the image never moves.
+    @Test
+    void imageStaysStillAndLettersRestartOnEveryClick() {
+        Cinematic film = new Cinematic(WORLD, THREE_SCENES, FRENCH);
+        RecordingCanvas canvas = new RecordingCanvas();
+        film.update(0.05f);
+        film.render(canvas);
+        assertEquals("centered Li 280.0 36.0", canvas.calls.get(2));
+        assertTrue(film.handleClick());
+        canvas.calls.clear();
+        film.render(canvas);
+        assertEquals("sprite second " + WORLD, canvas.calls.get(0));
+        assertEquals("centered  280.0 36.0", canvas.calls.get(2));
+
+        // Long after the click, the image has not moved: it still covers exactly the world.
+        canvas.calls.clear();
+        film.update(8f);
+        film.render(canvas);
+        assertEquals("sprite second " + WORLD, canvas.calls.get(0));
     }
 
     // Once it is over, nothing is drawn: the game shows through.
     @Test
     void drawsNothingOnceOver() {
-        Cinematic cinematic = new Cinematic(WORLD, List.of());
+        Cinematic cinematic = new Cinematic(WORLD, List.of(), FRENCH);
         RecordingCanvas canvas = new RecordingCanvas();
 
         cinematic.render(canvas);
@@ -94,7 +126,7 @@ class CinematicTest {
     // clicked; the keys of the images are read in the calls of the canvas.
     @Test
     void theIntroShowsItsFiveImagesInOrder() {
-        Cinematic intro = Cinematic.intro(WORLD);
+        Cinematic intro = Cinematic.intro(WORLD, FRENCH);
         List<String> images = new ArrayList<>();
 
         while (!intro.isOver()) {
@@ -117,9 +149,11 @@ class CinematicTest {
     void theIntroStartsWithGarryAndHisCat() {
         RecordingCanvas canvas = new RecordingCanvas();
 
-        Cinematic.intro(WORLD).render(canvas);
+        Cinematic intro = Cinematic.intro(WORLD, FRENCH);
+        intro.update(7f);
+        intro.render(canvas);
 
-        assertEquals("centered Le vieux Garry vivait seul dans sa ferme délabrée, avec son chat. 280.0 36.0",
+        assertEquals("centered Le vieux Garry vivait seul dans sa ferme, avec son chat. 280.0 36.0",
                 canvas.calls.get(2));
     }
 
@@ -135,7 +169,7 @@ class CinematicTest {
     // Asked by the J11 sheet: three scenes after a victory, in their order, then the end screen.
     @Test
     void theVictoryShowsItsThreeImagesInOrder() {
-        Cinematic victory = Cinematic.victory(WORLD);
+        Cinematic victory = Cinematic.victory(WORLD, FRENCH);
         List<String> images = new ArrayList<>();
 
         while (!victory.isOver()) {

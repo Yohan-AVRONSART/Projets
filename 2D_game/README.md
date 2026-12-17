@@ -1,208 +1,196 @@
 # Cropa
 
-Jeu 2D de ferme et de défense, en Java avec libGDX : le jour, on plante et on vend ; la nuit, on défend la ferme du vieux Garry.
+**English** · [Français](README.fr.md)
 
-Projet du module T-JAV-501 (Epitech), novembre 2026.
+A 2D farm and defense game in Java with libGDX: by day, you plant and sell; by night, you defend old Garry's farm.
 
-## Sommaire
+Epitech project (module T-JAV-501), November 2026, made by a team of three. The game is in French and in English: it starts in the language of the computer (French if it is French, English otherwise), and a button at the top right of the title screen switches to the other one.
 
-- [Le jeu en quelques lignes](#le-jeu-en-quelques-lignes)
-- [Installer et lancer](#installer-et-lancer)
-- [Tests, couverture et Javadoc](#tests-couverture-et-javadoc)
+## Contents
+
+- [The game in a few lines](#the-game-in-a-few-lines)
+- [Install and run](#install-and-run)
+- [Web version](#web-version)
+- [Tests, coverage and Javadoc](#tests-coverage-and-javadoc)
 - [Documentation](#documentation)
-- [Hors scope](#hors-scope)
-- [Crédits](#crédits)
-- [Équipe](#équipe)
+- [Credits](#credits)
 
 ---
 
-## Le jeu en quelques lignes
+## The game in a few lines
 
-Titre complet : _Un vieil homme riche a volé l'urne de ma défunte femme, je compte la racheter en vendant mes récoltes mais des monstres attaquent ma plantation. 1_ (**UVHRAVLUDMDFJCLREVMRMDMAMP1**). Long et absurde, c'est voulu.
+Full title: _Un vieil homme riche a volé l'urne de ma défunte femme, je compte la racheter en vendant mes récoltes mais des monstres attaquent ma plantation. 1_ (A rich old man stole my late wife's urn, I plan to buy it back by selling my crops but monsters are attacking my plantation. 1), shortened to **UVHRAVLUDMDFJCLREVMRMDMAMP1**. It is long and absurd on purpose.
 
-Le riche M. Chmunks a fait voler l'urne qui contient les cendres de la femme du vieux Garry. Il ne la rendra que contre **10 000 pièces**. Le joueur aide le vieux Garry pendant **8 jours et 8 nuits** :
+The rich Mr Chmunks had the urn stolen: it holds the ashes of old Garry's late wife. He will only give it back for **10,000 coins**. The player helps old Garry for **8 days and 8 nights**:
 
-- **le jour** (60 s au plus), il plante et récolte carottes, citrouilles, navets et ail, achète et améliore ses défenses (catapatate, épouvantail boxeur, ronce), puis lance la nuit ;
-- **la nuit** (45 s au plus), une vague de taupes, de sorcières et de chauves-souris attaque ; les défenses et le vieux Garry se battent seuls.
+- **by day** (60 s at most), he plants and harvests carrots, pumpkins, turnips and garlic, buys and upgrades his defenses (catapatate, a potato catapult; boxing scarecrow; bramble), then starts the night;
+- **by night** (45 s at most), a wave of moles, witches and bats attacks; the defenses and old Garry fight on their own.
 
-| Fin      | Condition                                                                         |
-| -------- | --------------------------------------------------------------------------------- |
-| Victoire | acheter l'urne pour 10 000 pièces                                                |
-| Défaite | la ferme tombe à 0 PV, ou l'urne n'est pas achetée à l'aube qui suit la nuit 8 |
+| End | Condition |
+| --- | --- |
+| Victory | buy the urn for 10,000 coins |
+| Defeat | the farm drops to 0 HP, or the urn is not bought at the dawn after night 8 |
 
-Le jeu se joue entièrement à la souris. À la première partie, un tutoriel en cinq bulles guide le premier jour. Les règles complètes : [`docs/01_cadrage/regles_du_jeu.md`](docs/01_cadrage/regles_du_jeu.md).
+The game is played entirely with the mouse. In the first game, a tutorial in five bubbles guides the first day. The full rules, with the balance numbers: [`docs/rules.md`](docs/rules.md).
 
 ---
 
-## Installer et lancer
+## Install and run
 
-### Essayer le jeu en 2 minutes
+### Try the game in 2 minutes
 
-Pas besoin de compiler quoi que ce soit : le jeu est disponible tout prêt.
+No need to build anything: the game is available ready to play.
 
-1. Installer **Java 21** ou plus récent, si ce n'est pas déjà fait (voir [l'étape 1](#1-installer-java-21) plus bas).
-2. Télécharger **[Cropa-1.0.0.jar](https://github.com/Yohan-AVRONSART/Projets/releases/latest/download/Cropa-1.0.0.jar)** (environ 18 Mo), depuis la page [Releases](https://github.com/Yohan-AVRONSART/Projets/releases) du dépôt.
-3. Le lancer :
-   - **Windows** : double-cliquer sur le fichier. Si rien ne se passe, ouvrir PowerShell dans le dossier de téléchargement et taper `java -jar Cropa-1.0.0.jar` ;
-   - **Linux** : `java -jar Cropa-1.0.0.jar`.
+1. Install **Java 21** or newer, if it is not already there (see [step 1](#1-install-java-21) below).
+2. Download **[Cropa-1.0.0.jar](https://github.com/Yohan-AVRONSART/Projets/releases/latest/download/Cropa-1.0.0.jar)** (about 22 MB), from the [Releases](https://github.com/Yohan-AVRONSART/Projets/releases) page of the repository.
+3. Run it:
+   - **Windows**: double-click the file. If nothing happens, open PowerShell in the download folder and type `java -jar Cropa-1.0.0.jar`;
+   - **Linux**: `java -jar Cropa-1.0.0.jar`.
 
-Le jeu se joue entièrement à la souris : un clic sur l'écran titre lance l'histoire, puis le tutoriel guide le premier jour.
+The game is played entirely with the mouse: a click on the title screen starts the story and the music, then the tutorial guides the first day.
 
-Les étapes ci-dessous servent à **fabriquer le jeu soi-même** à partir du code source.
+The steps below are for **building the game yourself** from the source code.
 
-### Fabriquer le jeu depuis le code source
+### Build from the source code
 
-Le jeu se fabrique en un seul fichier, `Cropa-1.0.0.jar`, qui se lance avec Java. Il contient les images, la carte, les cinématiques et les bibliothèques pour Windows, Linux et macOS (jamais essayé sur macOS) : une fois fabriqué, il se copie et se lance depuis n'importe quel dossier.
+The game builds into a single file, `Cropa-1.0.0.jar`, which runs with Java. It contains the images, the map, the cutscenes and the libraries for Windows, Linux and macOS (never tried on macOS): once built, it can be copied and run from any folder.
 
-### Ce qu'il faut
+### What you need
 
-| Quoi                                                             | Pourquoi                                                                                  |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| **Java 21** (un JDK, pas seulement un JRE) ou plus récent | le jeu est compilé pour Java 21                                                          |
-| Une connexion internet, la première fois                        | Gradle se télécharge lui-même, puis les bibliothèques du jeu (environ 230 Mo en tout) |
-| Quelques minutes la première fois                               | 30 secondes sur une bonne connexion ; les fois suivantes, quelques secondes               |
+| What | Why |
+| --- | --- |
+| **Java 21** (a JDK, not only a JRE) or newer | the game is compiled for Java 21 |
+| An internet connection, the first time | Gradle downloads itself, then the game's libraries (about 230 MB in all) |
 
-Gradle n'a pas besoin d'être installé : le dépôt contient `gradlew` (Linux) et `gradlew.bat` (Windows), qui le téléchargent.
+Gradle does not need to be installed: the folder contains `gradlew` (Linux) and `gradlew.bat` (Windows), which download it.
 
-### 1. Installer Java 21
+### 1. Install Java 21
 
-Vérifier d'abord s'il est déjà là, dans un terminal (PowerShell sous Windows) :
+First check whether it is already there, in a terminal (PowerShell on Windows):
 
 ```
 java -version
 ```
 
-La première ligne doit afficher une version qui commence par `21` ou plus (par exemple `openjdk version "21.0.12"`). Sinon :
+The first line must show a version that starts with `21` or higher (for example `openjdk version "21.0.12"`). Otherwise:
 
-- **Windows** : télécharger **Temurin 21 (LTS)**, fichier `.msi` pour Windows x64, sur https://adoptium.net. Pendant l'installation, choisir **« Set JAVA_HOME variable »** (« Will be installed on local hard drive »). Fermer puis rouvrir le terminal, et refaire `java -version`.
-- **Linux (Debian, Ubuntu)** :
+- **Windows**: download **Temurin 21 (LTS)**, the `.msi` file for Windows x64, from https://adoptium.net. During the installation, choose **"Set JAVA_HOME variable"** ("Will be installed on local hard drive"). Close and reopen the terminal, then run `java -version` again.
+- **Linux (Debian, Ubuntu)**:
   ```
   sudo apt install openjdk-21-jdk
   ```
 
-### 2. Récupérer le projet
+### 2. Get the project
 
-Le jeu se trouve dans le dossier `2D_game` du dépôt [Projets](https://github.com/Yohan-AVRONSART/Projets).
+The game is in the `2D_game/` folder of the [Projets](https://github.com/Yohan-AVRONSART/Projets) repository.
 
-- **Avec git** :
+- **With git**:
   ```
   git clone https://github.com/Yohan-AVRONSART/Projets.git
   cd Projets/2D_game
   ```
-- **Sans git** : sur la [page GitHub du dépôt](https://github.com/Yohan-AVRONSART/Projets), bouton **Code**, puis **Download ZIP**. Extraire l'archive, puis ouvrir un terminal dans le dossier `Projets-main/2D_game` (celui qui contient `gradlew` et `gradlew.bat`).
+- **Without git**: on the [GitHub page of the repository](https://github.com/Yohan-AVRONSART/Projets), click **Code**, then **Download ZIP**. Extract the archive, then open a terminal in its `Projets-main/2D_game/` folder (the one that contains `gradlew` and `gradlew.bat`).
 
-### 3. Fabriquer le jeu
+### 3. Build the game
 
-Dans le dossier du projet :
+In the project folder:
 
-- **Windows** :
+- **Windows**:
   ```
   .\gradlew.bat lwjgl3:jar
   ```
-- **Linux** :
+- **Linux**:
   ```
   sh gradlew lwjgl3:jar
   ```
 
-La première fois, la commande affiche le téléchargement de Gradle (`Downloading https://services.gradle.org/...`, jusqu'à `100%`), puis plus rien : le projet demande à Gradle d'être silencieux. Les fois suivantes, elle n'affiche rien du tout. Le jeu est fabriqué dans `lwjgl3/build/libs/Cropa-1.0.0.jar` :
+The first time, the command shows the download of Gradle (`Downloading https://services.gradle.org/...`, up to `100%`), then nothing more: the project asks Gradle to stay quiet. The next times, it shows nothing at all. The game is built in `lwjgl3/build/libs/Cropa-1.0.0.jar`:
 
-- Windows : `dir lwjgl3\build\libs` doit lister `Cropa-1.0.0.jar` ;
-- Linux : `ls lwjgl3/build/libs` doit lister `Cropa-1.0.0.jar`.
+- Windows: `dir lwjgl3\build\libs` must list `Cropa-1.0.0.jar`;
+- Linux: `ls lwjgl3/build/libs` must list `Cropa-1.0.0.jar`.
 
-### 4. Lancer le jeu
+### 4. Run the game
 
-- **Windows** :
+- **Windows**:
   ```
   java -jar lwjgl3\build\libs\Cropa-1.0.0.jar
   ```
-- **Linux** :
+- **Linux**:
   ```
   java -jar lwjgl3/build/libs/Cropa-1.0.0.jar
   ```
 
-La fenêtre s'ouvre sur l'écran titre : un clic lance la cinématique de début, puis chaque clic passe à la scène suivante, jusqu'au premier jour. Le jeu n'a pas de son.
+The window opens on the title screen: the "English" (or "Français") button at the top right changes the language, a click anywhere else starts the opening cutscene, then each click moves to the next scene, up to the first day. That first click also starts the music; the "Son : oui" ("Sound on") button, in the bottom right corner, cuts the sound and brings it back.
 
-### En cas de problème
+### Troubleshooting
 
-| Message                                                                                                    | Cause                                                                        | Solution                                                                  |
-| ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| « … `java` … n'est pas reconnu … » (Windows) ou `java: command not found` (Linux)                 | Java n'est pas installé, ou le terminal a été ouvert avant l'installation | étape 1, puis rouvrir le terminal                                        |
-| `UnsupportedClassVersionError … class file version 65.0`                                                | le Java trouvé est plus ancien que le 21                                    | installer Java 21 (étape 1) ; `java -version` doit afficher 21 ou plus |
-| `EGL: Library not found` (Linux sans bureau complet, WSL)                                                | il manque les bibliothèques graphiques EGL                                  | `sudo apt install libegl1 libegl-mesa0`                                 |
-| l'étape 3 s'arrête sur une erreur de téléchargement (`services.gradle.org`, `Could not resolve…`) | pas de connexion internet                                                    | se connecter, puis relancer l'étape 3                                    |
+| Message | Cause | Fix |
+| --- | --- | --- |
+| "… `java` … is not recognized …" (Windows) or `java: command not found` (Linux) | Java is not installed, or the terminal was opened before the installation | step 1, then reopen the terminal |
+| `UnsupportedClassVersionError … class file version 65.0` | the Java found is older than 21 | install Java 21 (step 1); `java -version` must show 21 or higher |
+| `EGL: Library not found` (Linux without a full desktop, WSL) | the EGL graphics libraries are missing | `sudo apt install libegl1 libegl-mesa0` |
+| step 3 stops on a download error (`services.gradle.org`, `Could not resolve…`) | no internet connection | connect, then run step 3 again |
 
-### Testé sur
+### Tested on
 
-| Système                                                   | Java            | Comment                                                                                                                                                                             | Résultat                                                                                     |
-| ---------------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Debian 13 (trixie), sous WSL 2 (Windows 11), le 16/11/2026 | OpenJDK 21.0.12 | projet extrait d'une archive ZIP dans un dossier neuf, sans cache Gradle (comme une machine où le projet n'a jamais été installé) ; étapes 3 et 4 de ce guide, commandes Linux | `.jar` fabriqué en 27 s, copié seul dans un autre dossier, lancé : écran titre affiché |
+| System | Java | How | Result |
+| --- | --- | --- | --- |
+| Debian 13 (trixie), on WSL 2 (Windows 11), 16 November 2026 | OpenJDK 21.0.12 | project extracted from a ZIP archive into a new folder, without a Gradle cache (like a machine where the project was never installed); the build and run steps of this guide, Linux commands | `.jar` built in 27 s, copied alone to another folder, run: title screen shown |
 
 ---
 
-## Tests, couverture et Javadoc
+## Web version
 
-Dans le dossier du projet (commandes Linux ; sous Windows, `.\gradlew.bat` à la place de `sh gradlew`) :
+The `teavm` module builds the same game for a web browser, with [gdx-teavm](https://github.com/xpenatan/gdx-teavm) 1.6.1: TeaVM turns its Java into JavaScript, without Java on the player's side. In the project folder:
 
-| Commande                    | Ce qu'elle fait                                                                 | Résultat                                          |
-| --------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `sh gradlew build`        | compile, lance les 764 tests JUnit, puis écrit le rapport de couverture JaCoCo | `core/build/reports/jacoco/test/html/index.html` |
-| `sh gradlew core:javadoc` | génère la documentation du code                                               | `core/build/docs/javadoc/index.html`             |
+```
+sh gradlew teavm:gdx_teavm_web_js_build
+```
 
-Comme pour `lwjgl3:jar`, Gradle n'affiche rien quand tout va bien : `echo $?` (Linux) doit afficher `0`. Le rapport des tests est dans `core/build/reports/tests/test/index.html`.
+The page is written in `teavm/build/dist/js/webapp/` (`index.html`, `app.js`, the images and the sounds in `assets/`, about 6 MB). The build adds files to this folder without removing old ones: delete `teavm/build/dist/` before building a version to publish. Any web server can serve this folder. The game takes the whole page and starts in the language given in the address, `index.html?lang=fr` or `index.html?lang=en`; without it, in the language of the browser.
 
-Couverture à la v4.17, le code final : 89 % des branches, 86 % des instructions. La CI (GitHub Actions, `.github/workflows/`) relance `build` à chaque push.
+On the web, "Quitter" (Quit) at the end of a game sends the message `game-quit` to the page that embeds it, so that this page can close the game. Opened alone, it closes the tab, when the browser allows it: only for a tab opened by a link or a script.
+
+---
+
+## Tests, coverage and Javadoc
+
+In the project folder (Linux commands; on Windows, `.\gradlew.bat` instead of `sh gradlew`):
+
+| Command | What it does | Result |
+| --- | --- | --- |
+| `sh gradlew build` | compiles, runs the 787 JUnit tests, then writes the JaCoCo coverage report | `core/build/reports/jacoco/test/html/index.html` |
+| `sh gradlew core:javadoc` | generates the code documentation | `core/build/docs/javadoc/index.html` |
+
+As with `lwjgl3:jar`, Gradle shows nothing when everything goes well: `echo $?` (Linux) must show `0`. The test report is in `core/build/reports/tests/test/index.html`.
+
+Coverage at v4.17, the final code: 89% of branches, 86% of instructions.
 
 ---
 
 ## Documentation
 
-| Dossier                                       | Contenu                                                                                                                                                                      |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`docs/00_consignes/`](docs/00_consignes/)   | Les sujets d'Epitech (PDF)                                                                                                                                                   |
-| [`docs/01_cadrage/`](docs/01_cadrage/)       | Règles du jeu, choix techniques, bonnes pratiques, planning, hors MVP, équilibrage, usage de l'IA                                                                          |
-| [`docs/02_uml/`](docs/02_uml/)               | Diagramme de classes (`classes.puml`, découpé par package dans `classes_*.puml`), diagrammes de séquence de l'achat et de la nuit, vue d'ensemble ; fichiers PlantUML |
-| [`docs/03_gdd/`](docs/03_gdd/)               | Le game design document                                                                                                                                                      |
-| [`docs/04_poc/`](docs/04_poc/)               | La preuve de concept (POC) du J5                                                                                                                                             |
-| [`docs/05_ppt/`](docs/05_ppt/)               | La présentation de la soutenance (`Cropa_soutenance.pptx`, refaite après le mid-term)                                                                                    |
-| [`docs/06_conception/`](docs/06_conception/) | Le document d'architecture et la preuve de jouabilité                                                                                                                       |
+| File | Content |
+| --- | --- |
+| [`docs/rules.md`](docs/rules.md) | The game rules: board, controls, plants, defenses, enemies, characters, balance numbers, shop, what the game does not do |
+| [`docs/uml/`](docs/uml/) | PlantUML diagrams: the class diagram (`classes.puml`, split by package in `classes_*.puml`), the sequences of a purchase (`sequence_purchase.puml`) and of a night (`sequence_night.puml`), and an overview of the packages (`overview.puml`) |
+| [`docs/sprites.md`](docs/sprites.md) | The image shown for each element of the game, in each state, and the tile sheets of the map |
+| [`docs/sounds.md`](docs/sounds.md) | The music and the sounds: what plays them, their volumes, how they are made |
+| [`tools/sounds/`](tools/sounds/) | The Python scripts that make the sounds; `python3 -B tools/sounds/render_sounds.py` writes them again in `assets/sounds/` |
+| [`tools/Tiles.java`](tools/Tiles.java) | The program that draws the four tile sheets of the map, pixel by pixel; `java tools/Tiles.java assets/maps/assets` writes them again |
 
 ---
 
-## Hors scope
+## Credits
 
-Ce que le jeu ne fera pas (détail : [`docs/01_cadrage/hors_mvp.md`](docs/01_cadrage/hors_mvp.md)) :
+In 2026, Python programs written with Codex redrew the team's world sprites at twice their original size and drew the new images pixel by pixel.
 
-| Élément                                                                | Raison                                      |
-| ------------------------------------------------------------------------ | ------------------------------------------- |
-| Fermier qui se déplace                                                  | Le fermier est fixe                         |
-| Préférences générales des plantes (attirer ou repousser les ennemis) | Seuls le navet et l'ail ont un effet        |
-| Action « Réparer » séparée                                          | Fusionnée dans « Améliorer »            |
-| Sauvegarde, plusieurs fermes                                             | Hors du temps du projet                     |
-| Inventaire des récoltes                                                 | La récolte est vendue immédiatement       |
-| Inventaire des achats                                                    | Chaque achat est posé tout de suite        |
-| Combat actif du joueur (clic sur les ennemis)                            | Seuls les défenses et le fermier attaquent |
+- The team made the original character and world sprites with Pixel Lab. The opening and victory cutscenes use the team's Pixel Lab images; Codex redrew the two henchmen as knights in one image of each. [Cinematics](docs/sprites.md#cinematics)
+- The crops, farm, urn, pickup and trees were redrawn from the team's images. New frames show leaves swaying, crops being eaten and the farm taking damage. New scenery includes butterflies, fireflies and cloud shadows. [Plants](docs/sprites.md#plants) · [Farm and urn](docs/sprites.md#farm-and-urn) · [Scenery](docs/sprites.md#scenery)
+- The four map tile sheets were drawn with Codex for the public release to replace third-party sheets whose licences forbid redistribution. The larger sheets keep the original tile positions. [Map](docs/sprites.md#map)
+- The characters and enemies were redrawn and given new animation frames. The victory and defeat screens use new backgrounds. [Characters](docs/sprites.md#characters) · [Enemies](docs/sprites.md#enemies) · [End screens](docs/sprites.md#end-screens)
+- The defenses, bramble and neighbour's speech bubble were redrawn from the team's images; the cat's meow keeps the team's bubble. Programs written with Codex drew the upgrades, wear and attack effects, interface frames, buttons, icons, portraits and urn gauge. [Defenses](docs/sprites.md#defenses) · [Interface](docs/sprites.md#interface)
+- Programs written with Codex drew the particles, halos and pixel-font glyphs. The fonts use spacing metrics from libGDX's `lsans-15`. The web loading screen reuses the farmer's four rocking-chair frames. [Effects and light](docs/sprites.md#effects-and-light)
 
----
+The day music is a track by Anto, made with Suno; the two night loops are made from it. Every other sound is synthesised by code, with no recording and no third-party sound ([`docs/sounds.md`](docs/sounds.md)).
 
-## Crédits
-
-**Images des packs** (gratuits, publiés sur itch.io ; licences recopiées dans [`assets/licences.md`](assets/licences.md)) :
-
-- Cute Fantasy RPG, par Kenmi : https://kenmi-art.itch.io/
-- Farm RPG, par Maeve Devs : https://maevedevs.itch.io/
-- Tiny Farm Pack et Tiny Adventure Pack, par Vryell : https://vryell.itch.io/
-
-**Images générées par IA :**
-
-- les sprites marqués « Équipe » dans [`assets/sprites.md`](assets/sprites.md), générés avec Pixel Lab à partir des descriptions de l'équipe ;
-- les images des cinématiques de début et de victoire ([`assets/cinematics/`](assets/cinematics/)).
-
----
-
-## Équipe
-
-| Piste                  | Qui     | Contenu                                                                                                                                                                                    |
-| ---------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A — Monde et cycle    | Antonin | Projet Gradle et CI, carte Tiled, jour et nuit (pattern State), plateau, plantes, argent, boutique, Melda, tutoriel, document d'architecture                                               |
-| B — Ennemis et vagues | Yohan   | Sprites et licences, hiérarchie `Enemy`, déplacements (pattern Strategy), taupe, sorcière, chauve-souris, vagues, vieux Garry et chat, diagrammes de séquence, preuve de jouabilité |
-| C — Défenses et HUD  | Axel    | Diagramme de classes, défenses (`Defense`, catapatate, épouvantail, ronce, « Améliorer »), écran de jeu libGDX, HUD, boutique, cinématiques, gestion de projet                    |

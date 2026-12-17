@@ -4,6 +4,8 @@ import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.cropa.CropaGame;
+import com.cropa.text.Language;
+import java.util.Locale;
 
 /** Launches the desktop (LWJGL3) application. */
 public class Lwjgl3Launcher {
@@ -17,8 +19,11 @@ public class Lwjgl3Launcher {
         createApplication();
     }
 
+    // The game starts in the language of the computer: French on a French system, English otherwise. The button of the
+    // title screen switches it.
     private static Lwjgl3Application createApplication() {
-        return new Lwjgl3Application(new CropaGame(), getDefaultConfiguration());
+        Language language = Language.fromCode(Locale.getDefault().getLanguage());
+        return new Lwjgl3Application(new CropaGame(language), getDefaultConfiguration());
     }
 
     private static Lwjgl3ApplicationConfiguration getDefaultConfiguration() {

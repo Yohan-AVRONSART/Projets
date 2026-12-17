@@ -1,7 +1,9 @@
 package com.cropa.view;
 
-// Crop: the model, asked for its stage and whether it is ripe.
+// Crop: the model, asked for its stage and whether it is ripe. Texts: the word of each state, in the language of the
+// game.
 import com.cropa.model.world.Crop;
+import com.cropa.text.Texts;
 
 // An enum: a crop is in one of three states for the player, whatever its number of stages (2 for the carrot, 4 for
 // the pumpkin). Asked by Axel on day 10: red for a seed, orange while it grows, green once ripe, so the player sees
@@ -12,21 +14,19 @@ import com.cropa.model.world.Crop;
  */
 public enum Growth {
     /** Stage 0: just planted. */
-    SEED("graine", TextStyle.SEED),
+    SEED(TextStyle.SEED),
     /** Between the first stage and the last one. */
-    GROWING("en pousse", TextStyle.GROWING),
+    GROWING(TextStyle.GROWING),
     /** The last stage: sold at its full price. */
-    RIPE("mûre", TextStyle.RIPE);
+    RIPE(TextStyle.RIPE);
 
     //-------------------- FIELDS --------------------
-    // The word of the shop panel, in French: what the player reads. The color of the word and of the dot.
-    private final String label;
+    // The color of the word and of the dot. The word itself comes from Texts (label).
     private final TextStyle style;
 
     //-------------------- CONSTRUCTOR --------------------
     // Called once per value, when the enum is loaded.
-    Growth(String label, TextStyle style) {
-        this.label = label;
+    Growth(TextStyle style) {
         this.style = style;
     }
 
@@ -45,13 +45,19 @@ public enum Growth {
         return crop.getStage() == 0 ? SEED : GROWING;
     }
 
+    // A switch over the enum, with no default: a fourth state does not compile until its word is chosen here.
     /**
      * Returns the word shown in the shop panel.
      *
-     * @return "graine", "en pousse" or "mûre"
+     * @param texts the words of the game, in its language
+     * @return "graine", "en pousse" or "mûre" in French; "seed", "growing" or "ripe" in English
      */
-    public String getLabel() {
-        return label;
+    public String label(Texts texts) {
+        return switch (this) {
+            case SEED -> texts.seed();
+            case GROWING -> texts.growing();
+            case RIPE -> texts.ripe();
+        };
     }
 
     /**
